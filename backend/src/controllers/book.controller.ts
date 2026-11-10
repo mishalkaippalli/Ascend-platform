@@ -8,7 +8,11 @@ import { IBookService } from '../interfaces/service/book/IBookService';
 import { sendSuccessResponse } from '../utils/api-response.util';
 import { BadRequestError } from '../errors/bad-request.error';
 
-import type { IGenerateBookAssetUploadUrlDTO } from '../dtos/book-asset.dto.js';
+import type {
+  IGenerateBookAssetUploadUrlDTO,
+  ICompleteBookAssetUploadDTO,
+} from '../dtos/book-asset.dto.js';
+
 //mapping has top be done in service layer
 export class BookController {
   constructor(private readonly _bookService: IBookService) {}
@@ -58,6 +62,32 @@ export class BookController {
       res,
       HttpStatusCode.OK,
       'Upload URL generated successfully.',
+      result,
+    );
+  }
+
+  async completeAssetUpload(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      throw new UnauthorizedError('Authentication required');
+    }
+
+    const userId = new Types.ObjectId(req.user.id);
+    const bookId = req.params.bookId;
+
+    if (typeof bookId !== 'string') {
+      throw new BadRequestError('Invalid book ID.');
+    }
+
+    const result = await this._bookService.completeAssetUpload(
+      userId,
+      bookId,
+      req.body as ICompleteBookAssetUploadDTO,
+    );
+
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Book asset upload completed successfully.',
       result,
     );
   }

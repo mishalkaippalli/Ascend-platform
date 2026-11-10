@@ -5,7 +5,13 @@ import type {
   IGenerateBookAssetUploadUrlDTO,
   IGenerateBookAssetUploadUrlResponseDTO,
 } from '../../../dtos/book-asset.dto';
+
 import type { BookDocument } from '../../../models/book/book.model';
+
+import type {
+  ICompleteBookAssetUploadDTO,
+  ICompleteBookAssetUploadResponseDTO,
+} from '../../../dtos/book-asset.dto';
 
 export interface IBookService {
   createBook(
@@ -18,4 +24,10 @@ export interface IBookService {
     bookId: string,
     dto: IGenerateBookAssetUploadUrlDTO,
   ): Promise<IGenerateBookAssetUploadUrlResponseDTO>;
+
+  completeAssetUpload(
+    userId: Types.ObjectId,
+    bookId: string,
+    dto: ICompleteBookAssetUploadDTO,
+  ): Promise<ICompleteBookAssetUploadResponseDTO>;
 }

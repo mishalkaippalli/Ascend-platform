@@ -3,12 +3,14 @@ import type { BookAssetType } from '../dtos/book-asset.dto.js';
 export const BOOK_ASSET_CONFIG: Record<
   BookAssetType,
   {
+    visibility: 'public' | 'private';
     folder: string;
     allowedContentTypes: string[];
     extensions: Record<string, string>;
   }
 > = {
   coverImage: {
+    visibility: 'public',
     folder: 'cover',
     allowedContentTypes: ['image/jpeg', 'image/png', 'image/webp'],
     extensions: {
@@ -19,6 +21,7 @@ export const BOOK_ASSET_CONFIG: Record<
   },
 
   promotionalVideo: {
+    visibility: 'public',
     folder: 'promotional-video',
     allowedContentTypes: ['video/mp4'],
     extensions: {
@@ -27,6 +30,7 @@ export const BOOK_ASSET_CONFIG: Record<
   },
 
   audioPreview: {
+    visibility: 'public',
     folder: 'audio-preview',
     allowedContentTypes: ['audio/mpeg'],
     extensions: {

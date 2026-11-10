@@ -5,7 +5,23 @@ export interface IGenerateBookAssetUploadUrlDTO {
   contentType: string;
 }
 
-export interface ICompleteBookAssetUploadDTO {
+export type ICompleteBookAssetUploadDTO =
+  | {
+      assetType: 'coverImage';
+      key: string;
+    }
+  | {
+      assetType: 'promotionalVideo';
+      key: string;
+      durationSeconds: number;
+    }
+  | {
+      assetType: 'audioPreview';
+      key: string;
+      durationSeconds: number;
+    };
+
+export interface ICompleteBookAssetUploadResponseDTO {
   assetType: BookAssetType;
   key: string;
 }

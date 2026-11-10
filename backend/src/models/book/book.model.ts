@@ -6,6 +6,15 @@ import {
   ChatbotIndexingStatus,
 } from '../../types/book.types';
 
+interface IBookCoverAsset {
+  key: string;
+}
+
+interface IBookPromotionalAsset {
+  key: string;
+  durationSeconds: number;
+}
+
 export interface IBook {
   publisherId: Types.ObjectId;
 
@@ -15,24 +24,13 @@ export interface IBook {
   authorIds: Types.ObjectId[];
 
   // Book cover displayed as the thumbnail.
-  coverImage?: {
-    publicId: string;
-    url: string;
-  };
+  coverImage?: IBookCoverAsset;
 
   // Promotional video introducing the entire book.
-  promotionalVideo?: {
-    publicId: string;
-    url: string;
-    durationSeconds: number;
-  };
+  promotionalVideo?: IBookPromotionalAsset;
 
   // Promotional audio sample for readers.
-  audioPreview?: {
-    publicId: string;
-    url: string;
-    durationSeconds: number;
-  };
+  audioPreview?: IBookPromotionalAsset;
 
   previewText?: string;
 
@@ -115,54 +113,47 @@ const bookSchema = new Schema<IBook>(
     },
   },
 
-    coverImage: {
-      publicId: {
-        type: String,
-        trim: true,
-      },
-      url: {
-        type: String,
-        trim: true,
-      },
+  coverImage: {
+    key: {
+      type: String,
+      required: true,
+      trim: true,
     },
+  },
 
-    promotionalVideo: {
-      publicId: {
-        type: String,
-        trim: true,
-      },
-      url: {
-        type: String,
-        trim: true,
-      },
-      durationSeconds: {
-        type: Number,
-        min: 0,
-        validate: {
-          validator: Number.isInteger,
-          message: 'Video duration must be an integer.',
-        },
+  promotionalVideo: {
+    key: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    durationSeconds: {
+      type: Number,
+      required: true,
+      min: 0,
+      validate: {
+        validator: Number.isInteger,
+        message: 'Video duration must be an integer.',
       },
     },
+  },
 
-    audioPreview: {
-      publicId: {
-        type: String,
-        trim: true,
-      },
-      url: {
-        type: String,
-        trim: true,
-      },
-      durationSeconds: {
-        type: Number,
-        min: 0,
-        validate: {
-          validator: Number.isInteger,
-          message: 'Audio duration must be an integer.',
-        },
+  audioPreview: {
+    key: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    durationSeconds: {
+      type: Number,
+      required: true,
+      min: 0,
+      validate: {
+        validator: Number.isInteger,
+        message: 'Audio duration must be an integer.',
       },
     },
+  },
 
     previewText: {
       type: String,

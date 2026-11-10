@@ -23,6 +23,8 @@ import { randomUUID } from 'node:crypto';
 import type {
   IGenerateBookAssetUploadUrlDTO,
   IGenerateBookAssetUploadUrlResponseDTO,
+  ICompleteBookAssetUploadDTO,
+  ICompleteBookAssetUploadResponseDTO,
 } from '../../dtos/book-asset.dto.js';
 
 import { BOOK_ASSET_CONFIG } from '../../constants/book-asset.constants.js';
@@ -240,11 +242,13 @@ export class BookService implements IBookService {
     const fileName = `${randomUUID()}.${extension}`;
 
     // 10. Construct the S3 object key.
+  // Construct the S3 key using the asset's configured visibility.
     const key = [
       'publishers',
       publisher._id.toString(),
       'books',
       book._id.toString(),
+      assetConfig.visibility,
       assetConfig.folder,
       fileName,
     ].join('/');
@@ -263,6 +267,158 @@ export class BookService implements IBookService {
       uploadUrl,
       key,
       expiresIn,
+    };
+  }
+
+  async completeAssetUpload(
+    userId: Types.ObjectId,
+    bookId: string,
+    dto: ICompleteBookAssetUploadDTO,
+  ): Promise<ICompleteBookAssetUploadResponseDTO> {
+    const publisher = await this._publisherRepository.findByUserId(userId);
+
+    if (!publisher) {
+      throw new NotFoundError('Publisher profile not found.');
+    }
+
+    if (
+      publisher.verification.status !== PublisherVerificationStatus.APPROVED
+    ) {
+      throw new ForbiddenError(
+        'Your publisher account must be approved before completing asset uploads.',
+      );
+    }
+
+    if (!Types.ObjectId.isValid(bookId)) {
+      throw new BadRequestError('Invalid book ID.');
+    }
+
+    const bookObjectId = new Types.ObjectId(bookId);
+
+    const book = await this._bookRepository.findByIdAndPublisherId(
+      bookObjectId,
+      publisher._id,
+    );
+
+    if (!book) {
+      throw new NotFoundError('Book not found.');
+    }
+
+    // Only draft and rejected books can have their assets modified.
+    const editableStatuses: BookStatus[] = [
+      BookStatus.DRAFT,
+      BookStatus.REJECTED,
+    ];
+
+    if (!editableStatuses.includes(book.status)) {
+      throw new ForbiddenError(
+        'Book assets can only be modified while the book is in draft or rejected status.',
+      );
+    }
+
+    // Retrieve the configuration for the requested asset type.
+    const assetConfig = BOOK_ASSET_CONFIG[dto.assetType];
+
+    // Construct the expected S3 folder for this publisher, book and asset.
+    const expectedPrefix = [
+      'publishers',
+      publisher._id.toString(),
+      'books',
+      book._id.toString(),
+      assetConfig.visibility,
+      assetConfig.folder,
+    ].join('/');
+
+    const prefixWithSlash = `${expectedPrefix}/`;
+
+    // Ensure the key belongs to the expected asset folder.
+    if (!dto.key.startsWith(prefixWithSlash)) {
+      throw new BadRequestError(
+        'Invalid S3 object key for this book asset.',
+      );
+    }
+
+    // Extract the filename after the expected folder prefix.
+    const fileName = dto.key.slice(prefixWithSlash.length);
+
+    if (!fileName || fileName.includes('/')) {
+      throw new BadRequestError('Invalid asset filename.');
+    }
+
+    // Verify that the uploaded object exists in S3.
+    const metadata = await this._storageService.getObjectMetadata(dto.key);
+
+    if (!metadata) {
+      throw new NotFoundError(
+        'Uploaded file was not found in storage.',
+      );
+    }
+
+    // Verify the uploaded object's content type.
+    if (
+      !metadata.contentType ||
+      !assetConfig.allowedContentTypes.includes(metadata.contentType)
+    ) {
+      throw new BadRequestError(
+        'Uploaded file has an unsupported content type.',
+      );
+    }
+
+    // Verify that the filename extension matches its content type.
+    const expectedExtension = assetConfig.extensions[metadata.contentType];
+
+    if (!expectedExtension || !fileName.endsWith(`.${expectedExtension}`)) {
+      throw new BadRequestError(
+        'Uploaded file extension does not match its content type.',
+      );
+    }
+
+    // Ensure that the uploaded object is not empty.
+    if (
+      metadata.contentLength === undefined ||
+      metadata.contentLength <= 0
+    ) {
+      throw new BadRequestError('Uploaded file is empty.');
+    }
+
+    // Select the MongoDB field according to the asset type.
+    let updatedBook: BookDocument | null = null;
+
+    switch (dto.assetType) {
+      case 'coverImage':
+        updatedBook = await this._bookRepository.updateById(book._id, {
+          coverImage: {
+            key: dto.key,
+          },
+        });
+        break;
+
+      case 'promotionalVideo':
+        updatedBook = await this._bookRepository.updateById(book._id, {
+          promotionalVideo: {
+            key: dto.key,
+            durationSeconds: dto.durationSeconds,
+          },
+        });
+        break;
+
+      case 'audioPreview':
+        updatedBook = await this._bookRepository.updateById(book._id, {
+          audioPreview: {
+            key: dto.key,
+            durationSeconds: dto.durationSeconds,
+          },
+        });
+        break;
+    }
+
+    if (!updatedBook) {
+      throw new NotFoundError('Book not found.');
+    }
+
+    return {
+      assetType: dto.assetType,
+      key: dto.key,
     };
   }
 }
