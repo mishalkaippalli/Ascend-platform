@@ -6,6 +6,12 @@ import { IBookChapterService } from '../interfaces/service/book/IBookChapterServ
 import { HttpStatusCode } from '../constants/http-status-code';
 import { sendSuccessResponse } from '../utils/api-response.util';
 
+import { UnauthorizedError } from '../errors/unauthorized.error';
+
+import type {
+  ICreateBookChapterDTO,
+  IUpdateBookChapterDTO,
+} from '../dtos/book-chapter.dto';
 
 function parseBookId(bookId: unknown): Types.ObjectId {                      // Validate the route parameter before converting it to an ObjectId.
   if (
@@ -23,7 +29,56 @@ export class BookChapterController {
     private readonly _bookChapterService: IBookChapterService,
   ) {}
 
-  // Retrieve all chapters belonging to a book.
+  async createChapter(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      throw new UnauthorizedError('Authentication required');
+    }
+
+    const userId = new Types.ObjectId(req.user.id);
+    const bookObjectId = parseBookId(req.params.bookId);
+
+    const chapter = await this._bookChapterService.createChapter(
+      userId,
+      bookObjectId,
+      req.body as ICreateBookChapterDTO,
+    );
+
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.CREATED,
+      'Book chapter created successfully.',
+      chapter,
+    );
+  }
+
+  async updateChapter(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      throw new UnauthorizedError('Authentication required');
+    }
+
+    const userId = new Types.ObjectId(req.user.id);
+    const bookObjectId = parseBookId(req.params.bookId);
+
+    const chapterNumber = Number(req.params.chapterNumber);
+
+    if (!Number.isInteger(chapterNumber) || chapterNumber < 1) {
+      throw new BadRequestError('Invalid chapter number.');
+    }
+
+    const chapter = await this._bookChapterService.updateChapter(
+      userId,
+      bookObjectId,
+      chapterNumber,
+      req.body as IUpdateBookChapterDTO,
+    );
+
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Book chapter updated successfully.',
+      chapter,
+    );
+  }
   async getChaptersByBookId(
     req: Request,
     res: Response,
@@ -45,7 +100,6 @@ export class BookChapterController {
     );
   }
 
-  // Retrieve one chapter by its number within a particular book.
   async getChapterByNumber(
     req: Request,
     res: Response,
