@@ -11,6 +11,8 @@ import { UnauthorizedError } from '../errors/unauthorized.error';
 import type {
   ICreateBookChapterDTO,
   IUpdateBookChapterDTO,
+  IGenerateChapterMediaUploadUrlDTO,
+  ICompleteChapterMediaUploadDTO,
 } from '../dtos/book-chapter.dto';
 
 function parseBookId(bookId: unknown): Types.ObjectId {                      // Validate the route parameter before converting it to an ObjectId.
@@ -125,6 +127,70 @@ export class BookChapterController {
       res,
       HttpStatusCode.OK,
       'Book chapter retrieved successfully.',
+      chapter,
+    );
+  }
+
+  async generateChapterMediaUploadUrl(
+    req: Request,
+    res: Response,
+  ): Promise<void> {
+    if (!req.user) {
+      throw new UnauthorizedError('Authentication required');
+    }
+
+    const userId = new Types.ObjectId(req.user.id);
+    const bookObjectId = parseBookId(req.params.bookId);
+    const chapterNumber = Number(req.params.chapterNumber);
+
+    if (!Number.isInteger(chapterNumber) || chapterNumber < 1) {
+      throw new BadRequestError('Invalid chapter number.');
+    }
+
+    const result =
+      await this._bookChapterService.generateChapterMediaUploadUrl(
+        userId,
+        bookObjectId,
+        chapterNumber,
+        req.body as IGenerateChapterMediaUploadUrlDTO,
+      );
+
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Chapter media upload URL generated successfully.',
+      result,
+    );
+  }
+
+  async completeChapterMediaUpload(
+    req: Request,
+    res: Response,
+  ): Promise<void> {
+    if (!req.user) {
+      throw new UnauthorizedError('Authentication required');
+    }
+
+    const userId = new Types.ObjectId(req.user.id);
+    const bookObjectId = parseBookId(req.params.bookId);
+    const chapterNumber = Number(req.params.chapterNumber);
+
+    if (!Number.isInteger(chapterNumber) || chapterNumber < 1) {
+      throw new BadRequestError('Invalid chapter number.');
+    }
+
+    const chapter =
+      await this._bookChapterService.completeChapterMediaUpload(
+        userId,
+        bookObjectId,
+        chapterNumber,
+        req.body as ICompleteChapterMediaUploadDTO,
+      );
+
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Chapter media uploaded successfully.',
       chapter,
     );
   }

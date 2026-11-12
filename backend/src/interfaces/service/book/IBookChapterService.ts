@@ -4,6 +4,9 @@ import type {
   BookChapterOverviewDTO,
   ICreateBookChapterDTO,
   IUpdateBookChapterDTO,
+  ICompleteChapterMediaUploadDTO,
+  IGenerateChapterMediaUploadUrlDTO,
+  IGenerateChapterMediaUploadUrlResponseDTO
 } from '../../../dtos/book-chapter.dto';
 
 import type { BookChapterDocument } from '../../../models/book/book-chapter.model';
@@ -29,5 +32,19 @@ export interface IBookChapterService {
   getChapterByNumber(
     bookId: Types.ObjectId,
     chapterNumber: number,
+  ): Promise<BookChapterDocument>;
+
+  generateChapterMediaUploadUrl(
+    userId: Types.ObjectId,
+    bookId: Types.ObjectId,
+    chapterNumber: number,
+    data: IGenerateChapterMediaUploadUrlDTO,
+  ): Promise<IGenerateChapterMediaUploadUrlResponseDTO>;
+
+  completeChapterMediaUpload(
+    userId: Types.ObjectId,
+    bookId: Types.ObjectId,
+    chapterNumber: number,
+    data: ICompleteChapterMediaUploadDTO,
   ): Promise<BookChapterDocument>;
 }

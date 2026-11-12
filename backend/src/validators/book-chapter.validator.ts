@@ -54,3 +54,22 @@ export const updateBookChapterSchema = z
     (data) => Object.values(data).some((value) => value !== undefined),
     'At least one field must be provided for an update',
   );
+
+  const chapterMediaTypeSchema = z.enum(['audio', 'video']);
+
+export const generateChapterMediaUploadUrlSchema = z.object({
+  mediaType: chapterMediaTypeSchema,
+});
+
+export const completeChapterMediaUploadSchema = z.object({
+  mediaType: chapterMediaTypeSchema,
+
+  key: z.string()
+    .trim()
+    .min(1, 'Storage key is required.')
+    .max(1024, 'Storage key is too long.'),
+
+  durationSeconds: z.number()
+    .int('Duration must be an integer.')
+    .positive('Duration must be greater than zero.'),
+});

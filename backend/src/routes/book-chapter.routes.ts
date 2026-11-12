@@ -12,6 +12,8 @@ import { validate } from '../middlewares/validate.middleware';
 import {
   createBookChapterSchema,
   updateBookChapterSchema,
+  generateChapterMediaUploadUrlSchema,
+  completeChapterMediaUploadSchema,
 } from '../validators/book-chapter.validator';
 
 const router = Router();
@@ -45,6 +47,28 @@ router.get(
   '/:bookId/chapters/:chapterNumber',
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   bookChapterController.getChapterByNumber.bind(bookChapterController),
+);
+
+// Generate a presigned URL for chapter media upload.
+router.post(
+  '/:bookId/chapters/:chapterNumber/media/upload-url',
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.PUBLISHER),
+  validate(generateChapterMediaUploadUrlSchema),
+  bookChapterController.generateChapterMediaUploadUrl.bind(
+    bookChapterController,
+  ),
+);
+
+// Verify the uploaded media and save its metadata.
+router.post(
+  '/:bookId/chapters/:chapterNumber/media/complete',
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.PUBLISHER),
+  validate(completeChapterMediaUploadSchema),
+  bookChapterController.completeChapterMediaUpload.bind(
+    bookChapterController,
+  ),
 );
 
 export default router;
