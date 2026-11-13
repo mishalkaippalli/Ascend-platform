@@ -8,7 +8,7 @@ import {
 
 import { UserRole } from '../types/auth.types';
 import { validate } from '../middlewares/validate.middleware';
-import { createBookSchema } from '../validators/book.validator';
+import { createBookSchema, updateBookSchema } from '../validators/book.validator';
 import {
   generateBookAssetUploadUrlSchema,
   completeBookAssetUploadSchema
@@ -22,6 +22,14 @@ router.post(
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   validate(createBookSchema),
   bookController.createBook.bind(bookController),
+);
+
+router.patch(
+  '/:bookId',
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.PUBLISHER),
+  validate(updateBookSchema),
+  bookController.updateBook.bind(bookController),
 );
 
 router.post(

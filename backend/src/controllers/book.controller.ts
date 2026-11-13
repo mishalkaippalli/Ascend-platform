@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { Types } from 'mongoose';
 
 import { HttpStatusCode } from '../constants/http-status-code';
-import { ICreateBookDTO } from '../dtos/book.dto';
+import { ICreateBookDTO, IUpdateBookDTO } from '../dtos/book.dto';
 import { UnauthorizedError } from '../errors/unauthorized.error';
 import { IBookService } from '../interfaces/service/book/IBookService';
 import { sendSuccessResponse } from '../utils/api-response.util';
@@ -40,6 +40,39 @@ export class BookController {
       },
     );
   }
+
+  async updateBook(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      throw new UnauthorizedError('Authentication required');
+    }
+
+    const userId = new Types.ObjectId(req.user.id);
+    const bookId = req.params.bookId;
+
+    if (typeof bookId !== 'string') {
+      throw new BadRequestError('Invalid book ID.');
+    }
+
+    const updatedBook = await this._bookService.updateBook(
+      userId,
+      bookId,
+      req.body as IUpdateBookDTO,
+    );
+
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Book updated successfully.',
+      {
+        id: updatedBook._id.toString(),
+        title: updatedBook.title,
+        slug: updatedBook.slug,
+        status: updatedBook.status,
+        updatedAt: updatedBook.updatedAt,
+      },
+    );
+  }
+
   async generateAssetUploadUrl(req: Request, res: Response): Promise<void> {
     if (!req.user) {
       throw new UnauthorizedError('Authentication required');

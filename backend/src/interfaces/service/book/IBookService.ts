@@ -1,6 +1,6 @@
 import type { Types } from 'mongoose';
 
-import type { ICreateBookDTO } from '../../../dtos/book.dto';
+import type { ICreateBookDTO, IUpdateBookDTO } from '../../../dtos/book.dto';
 import type {
   IGenerateBookAssetUploadUrlDTO,
   IGenerateBookAssetUploadUrlResponseDTO,
@@ -30,4 +30,10 @@ export interface IBookService {
     bookId: string,
     dto: ICompleteBookAssetUploadDTO,
   ): Promise<ICompleteBookAssetUploadResponseDTO>;
+
+  updateBook(
+    userId: Types.ObjectId,
+    bookId: string,
+    data: IUpdateBookDTO,
+  ): Promise<BookDocument>;
 }
