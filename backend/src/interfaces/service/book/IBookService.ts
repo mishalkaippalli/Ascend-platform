@@ -36,4 +36,9 @@ export interface IBookService {
     bookId: string,
     data: IUpdateBookDTO,
   ): Promise<BookDocument>;
+
+  submitBook(
+    userId: Types.ObjectId,
+    bookId: string,
+  ): Promise<BookDocument>;
 }

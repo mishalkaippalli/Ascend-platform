@@ -70,6 +70,37 @@ export interface IBook {
   updatedAt: Date;
 }
 
+const bookCoverAssetSchema = new Schema<IBookCoverAsset>(
+  {
+    key: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+  },
+  { _id: false },
+);
+
+const bookPromotionalAssetSchema = new Schema<IBookPromotionalAsset>(
+  {
+    key: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    durationSeconds: {
+      type: Number,
+      required: true,
+      min: 1,
+      validate: {
+        validator: Number.isInteger,
+        message: 'Duration must be a positive integer.',
+      },
+    },
+  },
+  { _id: false },
+);
+
 const bookSchema = new Schema<IBook>(
   {
     publisherId: {
@@ -114,45 +145,18 @@ const bookSchema = new Schema<IBook>(
   },
 
   coverImage: {
-    key: {
-      type: String,
-      required: true,
-      trim: true,
-    },
+    type: bookCoverAssetSchema,
+    required: false,
   },
 
   promotionalVideo: {
-    key: {
-      type: String,
-      required: true,
-      trim: true,
-    },
-    durationSeconds: {
-      type: Number,
-      required: true,
-      min: 0,
-      validate: {
-        validator: Number.isInteger,
-        message: 'Video duration must be an integer.',
-      },
-    },
+    type: bookPromotionalAssetSchema,
+    required: false,
   },
 
   audioPreview: {
-    key: {
-      type: String,
-      required: true,
-      trim: true,
-    },
-    durationSeconds: {
-      type: Number,
-      required: true,
-      min: 0,
-      validate: {
-        validator: Number.isInteger,
-        message: 'Audio duration must be an integer.',
-      },
-    },
+    type: bookPromotionalAssetSchema,
+    required: false,
   },
 
     previewText: {

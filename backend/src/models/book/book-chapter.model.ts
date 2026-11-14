@@ -1,4 +1,3 @@
-
 import { HydratedDocument, Schema, model, Types } from 'mongoose';
 
 interface IChapterMediaAsset {

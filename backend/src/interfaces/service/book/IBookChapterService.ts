@@ -47,4 +47,6 @@ export interface IBookChapterService {
     chapterNumber: number,
     data: ICompleteChapterMediaUploadDTO,
   ): Promise<BookChapterDocument>;
+
+  
 }

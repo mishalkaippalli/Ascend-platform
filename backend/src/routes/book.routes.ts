@@ -48,4 +48,11 @@ router.post(
   bookController.completeAssetUpload.bind(bookController),
 );
 
+router.post(
+  '/:bookId/submit',
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.PUBLISHER),
+  bookController.submitBook.bind(bookController),
+);
+
 export default router;

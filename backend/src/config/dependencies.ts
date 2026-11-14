@@ -136,6 +136,7 @@ const bookService: IBookService = new BookService(
   publisherRepository,
   authorRepository,
   storageService,
+  bookChapterRepository
 );
 
 const categoryService: ICategoryService = new CategoryService(

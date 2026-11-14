@@ -124,4 +124,36 @@ export class BookController {
       result,
     );
   }
+
+  async submitBook(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      throw new UnauthorizedError('Authentication required');
+    }
+
+    const userId = new Types.ObjectId(req.user.id);
+    const bookId = req.params.bookId;
+
+    if (typeof bookId !== 'string') {
+      throw new BadRequestError('Invalid book ID.');
+    }
+
+    const submittedBook = await this._bookService.submitBook(
+      userId,
+      bookId,
+    );
+
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Book submitted for verification successfully.',
+      {
+        id: submittedBook._id.toString(),
+        title: submittedBook.title,
+        slug: submittedBook.slug,
+        status: submittedBook.status,
+        submittedAt: submittedBook.submittedAt,
+        submissionCount: submittedBook.submissionCount,
+      },
+    );
+  }
 }

@@ -4,6 +4,7 @@ import { Types } from 'mongoose';
 import type { ICreateBookDTO, IUpdateBookDTO } from '../../dtos/book.dto';
 import type { IBookRepository } from '../../interfaces/repository/IBookRepository';
 import type { IPublisherRepository } from '../../interfaces/repository/IPublisherRepository';
+import type { IBookChapterRepository } from '../../interfaces/repository/IBookChapterRepository';
 import type { IBookService } from '../../interfaces/service/book/IBookService';
 
 import { BookStatus } from '../../types/book.types';
@@ -35,6 +36,7 @@ export class BookService implements IBookService {
     private readonly _publisherRepository: IPublisherRepository,
     private readonly _authorRepository: IAuthorRepository,
     private readonly _storageService: IStorageService,
+    private readonly _bookChapterRepository: IBookChapterRepository,
   ) {}
 
   async createBook(
@@ -61,7 +63,6 @@ export class BookService implements IBookService {
       throw new BadRequestError('Book title is required.');
     }
 
-    // Generate a URL-friendly slug from the book title.
     const baseSlug = slugify(title, {
       lower: true,
       strict: true,
@@ -74,7 +75,6 @@ export class BookService implements IBookService {
       );
     }
 
-    // Add a suffix if another book already uses this slug.
     let slug = baseSlug;
     let suffix = 2;
 
@@ -112,14 +112,12 @@ export class BookService implements IBookService {
         ? undefined
         : toPaise(data.salePrice, 'Sale price');
 
-    // A sale price must be lower than the regular price.
     if (salePriceInPaise !== undefined && salePriceInPaise >= priceInPaise) {
       throw new BadRequestError(
         'Sale price must be lower than the regular price.',
       );
     }
 
-    // Validate category IDs before converting them to ObjectIds.
     const categoryIds = data.categoryIds.map((categoryId) => {
       if (!Types.ObjectId.isValid(categoryId)) {
         throw new BadRequestError('One or more category IDs are invalid.');
@@ -128,7 +126,6 @@ export class BookService implements IBookService {
       return new Types.ObjectId(categoryId);
     });
 
-    // Validate author IDs before querying MongoDB.
     const authorIds = data.authorIds.map((authorId) => {
       if (!Types.ObjectId.isValid(authorId)) {
         throw new BadRequestError('One or more author IDs are invalid.');
@@ -141,14 +138,12 @@ export class BookService implements IBookService {
       throw new BadRequestError('At least one author is required.');
     }
 
-    // Prevent the same author from being associated more than once.
     const uniqueAuthorIds = new Set(authorIds.map((id) => id.toString()));
 
     if (uniqueAuthorIds.size !== authorIds.length) {
       throw new BadRequestError('Duplicate authors are not allowed.');
     }
 
-    // Verify that every author belongs to this publisher.
     const authors = await Promise.all(
       authorIds.map((authorId) =>
         this._authorRepository.findByIdAndPublisherId(authorId, publisher._id),
@@ -455,11 +450,8 @@ export class BookService implements IBookService {
       throw new BadRequestError('Unsupported asset file type.');
     }
 
-    // 9. Generate a unique filename to prevent object-key collisions.
     const fileName = `${randomUUID()}.${extension}`;
 
-    // 10. Construct the S3 object key.
-  // Construct the S3 key using the asset's configured visibility.
     const key = [
       'publishers',
       publisher._id.toString(),
@@ -470,7 +462,6 @@ export class BookService implements IBookService {
       fileName,
     ].join('/');
 
-    // Generate a temporary URL for direct frontend-to-S3 upload.
     const expiresIn = 300;
 
     const uploadUrl = await this._storageService.generateUploadUrl(
@@ -479,7 +470,6 @@ export class BookService implements IBookService {
       expiresIn,
     );
 
-    // Return the temporary URL and permanent object key.
     return {
       uploadUrl,
       key,
@@ -635,5 +625,138 @@ export class BookService implements IBookService {
       assetType: dto.assetType,
       key: dto.key,
     };
+  }
+
+  async submitBook(
+    userId: Types.ObjectId,
+    bookId: string,
+  ): Promise<BookDocument> {
+
+    const publisher = await this._publisherRepository.findByUserId(userId);
+
+    if (!publisher) {
+      throw new NotFoundError('Publisher profile not found.');
+    }
+
+    if (
+      publisher.verification.status !== PublisherVerificationStatus.APPROVED
+    ) {
+      throw new ForbiddenError(
+        'Your publisher account must be approved before submitting books.',
+      );
+    }
+
+    if (!Types.ObjectId.isValid(bookId)) {
+      throw new BadRequestError('Invalid book ID.');
+    }
+
+    const book = await this._bookRepository.findByIdAndPublisherId(
+      new Types.ObjectId(bookId),
+      publisher._id,
+    );
+
+    if (!book) {
+      throw new NotFoundError('Book not found.');
+    }
+
+    const submittableStatuses: BookStatus[] = [
+      BookStatus.DRAFT,
+      BookStatus.REJECTED,
+    ];
+
+    if (!submittableStatuses.includes(book.status)) {
+      throw new ForbiddenError(
+        'Only draft or rejected books can be submitted for review.',
+      );
+    }
+
+    if (!book.title.trim() || !book.description.trim()) {
+      throw new BadRequestError(
+        'Book title and description are required.',
+      );
+    }
+
+    if (book.authorIds.length === 0) {
+      throw new BadRequestError('At least one author is required.');
+    }
+
+    if (book.categoryIds.length === 0) {
+      throw new BadRequestError('At least one category is required.');
+    }
+
+    const authors = await Promise.all(
+      book.authorIds.map((authorId) =>
+        this._authorRepository.findByIdAndPublisherId(
+          authorId,
+          publisher._id,
+        ),
+      ),
+    );
+
+    if (authors.some((author) => !author)) {
+      throw new BadRequestError(
+        'One or more authors are invalid or do not belong to your publisher account.',
+      );
+    }
+
+    const coverImageKey = book.coverImage?.key;
+
+    if (!coverImageKey) {
+      throw new BadRequestError(
+        'A cover image is required before submitting the book.',
+      );
+    }
+
+    const coverMetadata =
+      await this._storageService.getObjectMetadata(coverImageKey);
+
+    const coverConfig = BOOK_ASSET_CONFIG.coverImage;
+
+    if (
+      !coverMetadata ||
+      !coverMetadata.contentType ||
+      !coverConfig.allowedContentTypes.includes(coverMetadata.contentType) ||
+      coverMetadata.contentLength === undefined ||
+      coverMetadata.contentLength <= 0
+    ) {
+      throw new BadRequestError(
+        'The uploaded cover image is invalid or could not be found.',
+      );
+    }
+
+    // Retrieve the book chapters.
+    const chapters = await this._bookChapterRepository.findByBookId(
+      book._id,
+    );
+
+    if (chapters.length === 0) {
+      throw new BadRequestError(
+        'At least one chapter is required before submitting the book.',
+      );
+    }
+
+    // Validate chapter content.
+    for (const chapter of chapters) {
+      if (!chapter.title.trim() || !chapter.readingContent.trim()) {
+        throw new BadRequestError(
+          `Chapter ${chapter.chapterNumber} must have a title and reading content.`,
+        );
+      }
+    }
+
+    // Update submission information.
+    book.status = BookStatus.PENDING_REVIEW;
+    book.submittedAt = new Date();
+    book.submissionCount += 1;
+
+    // Clear previous review information during resubmission.
+    book.set({
+      reviewedAt: undefined,
+      reviewedBy: undefined,
+      rejectionReason: undefined,
+    });
+
+    // Save and return the updated book.
+    return await book.save();
   }
 }
