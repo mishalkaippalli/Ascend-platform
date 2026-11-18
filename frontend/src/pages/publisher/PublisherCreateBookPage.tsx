@@ -1,18 +1,19 @@
 
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   AlertCircle,
   BookOpen,
   CheckCircle,
+  ChevronDown,
+  Pencil,
   Plus,
   RefreshCw,
-  Search,
-  UserPlus,
   X,
 } from 'lucide-react'
 import axios from 'axios'
 import type { PublicCategory } from '../../types/category'
-import type { CreateBookDTO } from '../../types/book'
+import type { CreateBookDTO, SubmitBookResponse } from '../../types/book'
+import type { BookAssetType } from '../../types/bookAsset'
 import type { Author, CreateAuthorDTO } from '../../types/author'
 import {
   createAuthor,
@@ -21,7 +22,17 @@ import {
 import {
   createBook,
   getBookCategories,
+  updateBook,
+  submitBook,
 } from '../../services/publisher/bookService'
+import AuthorSelection from '../../components/publisher/books/AuthorSelection'
+import CategorySelection from '../../components/publisher/books/CategorySelection'
+import CreateAuthorModal from '../../components/publisher/books/CreateAuthorModal'
+import BookInformationForm from '../../components/publisher/books/BookInformationForm'
+import BookPricingLanguageForm from '../../components/publisher/books/BookPricingLanguageForm'
+import PreviewTextForm from '../../components/publisher/books/PreviewTextForm'
+import BookMediaManagement from '../../components/publisher/books/BookMediaManagement'
+import BookChapterManagement from '../../components/publisher/books/BookChapterManagement'
 
 interface BookFormErrors {
   title?: string
@@ -41,11 +52,6 @@ interface CreatedBook {
   status: 'draft'
 }
 
-const inputClasses =
-  'w-full rounded-xl border border-border bg-background px-4 py-3 text-primary placeholder:text-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60'
-
-const labelClasses = 'mb-2 block text-sm font-medium text-primary'
-
 const initialForm = {
   title: '',
   description: '',
@@ -55,6 +61,13 @@ const initialForm = {
   salePrice: '',
   language: 'en',
   previewText: '',
+}
+
+type BookFormState = typeof initialForm
+
+interface ChapterCompletionStatus {
+  total: number
+  complete: number
 }
 
 function getApiErrorMessage(error: unknown): string {
@@ -100,7 +113,6 @@ export default function PublisherCreateBookPage() {
   const [authorError, setAuthorError] = useState('')
 
   // Author search and creation modal state.
-  const [authorSearch, setAuthorSearch] = useState('')
   const [isAuthorModalOpen, setIsAuthorModalOpen] = useState(false)
   const [isCreatingAuthor, setIsCreatingAuthor] = useState(false)
 
@@ -115,7 +127,48 @@ export default function PublisherCreateBookPage() {
   const [submitError, setSubmitError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [createdBook, setCreatedBook] = useState<CreatedBook | null>(null)
+  const [savedForm, setSavedForm] = useState<BookFormState | null>(null)
+  const [isBookDetailsExpanded, setIsBookDetailsExpanded] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [bookAssetStatus, setBookAssetStatus] = useState<Record<BookAssetType, boolean>>({
+    coverImage: false,
+    promotionalVideo: false,
+    audioPreview: false,
+  })
+  const [chapterCompletion, setChapterCompletion] = useState<ChapterCompletionStatus>({
+    total: 0,
+    complete: 0,
+  })
+  const [isSubmittingForReview, setIsSubmittingForReview] = useState(false)
+  const [submissionError, setSubmissionError] = useState('')
+  const [submittedBook, setSubmittedBook] = useState<SubmitBookResponse['data'] | null>(null)
+
+  const handleRequiredBookAssetsChange = useCallback(
+    (status: Record<BookAssetType, boolean>) => {
+      setBookAssetStatus(status)
+    },
+    [],
+  )
+
+  const handleChapterCompletionChange = useCallback(
+    (status: ChapterCompletionStatus) => {
+      setChapterCompletion(status)
+    },
+    [],
+  )
+
+  const allRequiredBookAssetsComplete =
+    bookAssetStatus.coverImage &&
+    bookAssetStatus.promotionalVideo &&
+    bookAssetStatus.audioPreview
+
+  const allChaptersComplete =
+    chapterCompletion.total > 0 &&
+    chapterCompletion.complete === chapterCompletion.total
+
+  // Scroll to Step 2 after the first successful draft creation.
+  const bookMediaStepRef = useRef<HTMLDivElement | null>(null)
+  const shouldScrollToMediaRef = useRef(false)
 
   // Load active categories when the page mounts.
   useEffect(() => {
@@ -177,15 +230,39 @@ export default function PublisherCreateBookPage() {
     }
   }, [])
 
+  // Move the publisher to Step 2 once the backend has created the draft.
+  useEffect(() => {
+    if (
+      createdBook &&
+      !isBookDetailsExpanded &&
+      shouldScrollToMediaRef.current
+    ) {
+      shouldScrollToMediaRef.current = false
+      bookMediaStepRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      })
+    }
+  }, [createdBook, isBookDetailsExpanded])
+
 // Add or remove an author ID without creating duplicate selections.
 function toggleAuthor(authorId: string) {
+  const isSelected = form.authorIds.includes(authorId)
+
+  // Give the user feedback instead of silently ignoring selections over the limit.
+  if (!isSelected && form.authorIds.length >= 20) {
+    setErrors((current) => ({
+      ...current,
+      authors: 'You can select a maximum of 20 authors.',
+    }))
+    return
+  }
+
   setForm((current) => ({
     ...current,
-    authorIds: current.authorIds.includes(authorId)
+    authorIds: isSelected
       ? current.authorIds.filter((id) => id !== authorId)
-      : current.authorIds.length < 20
-        ? [...current.authorIds, authorId]
-        : current.authorIds,
+      : [...current.authorIds, authorId],
   }))
 
   setErrors((current) => ({ ...current, authors: undefined }))
@@ -243,10 +320,11 @@ async function handleCreateAuthor(event: FormEvent<HTMLFormElement>) {
     }))
 
     setErrors((current) => ({ ...current, authors: undefined }))
+    setSubmitError('')
+    setSuccessMessage('')
     setAuthorName('')
     setAuthorOrigin('')
     setAuthorBio('')
-    setAuthorSearch('')
     setIsAuthorModalOpen(false)
   } catch (error) {
     setAuthorFormError(getApiErrorMessage(error))
@@ -255,10 +333,33 @@ async function handleCreateAuthor(event: FormEvent<HTMLFormElement>) {
   }
 }
 
-// Filter the author's list using the search input.
-const filteredAuthors = authors.filter((author) =>
-  author.name.toLowerCase().includes(authorSearch.trim().toLowerCase()),
-)
+async function handleRetryAuthors() {
+  setIsLoadingAuthors(true)
+  setAuthorError('')
+
+  try {
+    const result = await getMyAuthors()
+    setAuthors(result)
+  } catch (error) {
+    setAuthorError(getApiErrorMessage(error))
+  } finally {
+    setIsLoadingAuthors(false)
+  }
+}
+
+const handleRetryCategories = async () => {
+  try {
+    setIsLoadingCategories(true)
+    setCategoryError('')
+
+    const response = await getBookCategories()
+    setCategories(response)
+  } catch (error) {
+    setCategoryError(getApiErrorMessage(error))
+  } finally {
+    setIsLoadingCategories(false)
+  }
+}
 
   function updateField(
     field: 'title' | 'description' | 'price' | 'salePrice' | 'language' | 'previewText',
@@ -345,15 +446,19 @@ const filteredAuthors = authors.filter((author) =>
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (isSubmitting || createdBook) {
-    return
-    }
+    if (isSubmitting) return
 
     setSubmitError('')
-    setSuccessMessage('')
-    setCreatedBook(null)
 
     const validationErrors = validateForm()
+
+    // The current backend supports updating a sale price, but it does not yet
+    // support explicitly removing one. Prevent a misleading successful edit.
+    if (createdBook && savedForm?.salePrice && !form.salePrice.trim()) {
+      validationErrors.salePrice =
+        'Removing an existing sale price is not supported yet. Keep the current sale price for now.'
+    }
+
     setErrors(validationErrors)
 
     if (Object.keys(validationErrors).length > 0) {
@@ -374,17 +479,45 @@ const filteredAuthors = authors.filter((author) =>
       payload.salePrice = Number(form.salePrice)
     }
 
-    if (form.previewText.trim()) {
+    if (form.previewText.trim() || createdBook) {
+      // Sending an empty string while editing lets the publisher clear the preview text.
       payload.previewText = form.previewText.trim()
     }
 
     setIsSubmitting(true)
 
     try {
-      const result = await createBook(payload)
+      if (createdBook) {
+        // Edit the existing draft. Do not call POST /books/create again.
+        const result = await updateBook(createdBook.id, payload)
 
-      setCreatedBook(result)
-      setSuccessMessage('Your book draft was created successfully.')
+        setCreatedBook((current) =>
+          current
+            ? { ...current, title: result.title, slug: result.slug }
+            : current,
+        )
+        setSavedForm({
+          ...form,
+          authorIds: [...form.authorIds],
+          categoryIds: [...form.categoryIds],
+        })
+        setSuccessMessage('Book details updated successfully.')
+        setIsBookDetailsExpanded(false)
+      } else {
+        // Create the draft once, then keep its ID for all later steps.
+        const result = await createBook(payload)
+
+        shouldScrollToMediaRef.current = true
+        setCreatedBook(result)
+        setSavedForm({
+          ...form,
+          authorIds: [...form.authorIds],
+          categoryIds: [...form.categoryIds],
+        })
+        setSuccessMessage('Your book draft was created successfully.')
+        setIsBookDetailsExpanded(false)
+      }
+
       setErrors({})
     } catch (error) {
       setSubmitError(getApiErrorMessage(error))
@@ -393,12 +526,75 @@ const filteredAuthors = authors.filter((author) =>
     }
   }
 
+  async function handleSubmitForVerification() {
+    if (!createdBook || isSubmittingForReview || submittedBook) return
+
+    setSubmissionError('')
+
+    const missingRequirements: string[] = []
+
+    if (!bookAssetStatus.coverImage) missingRequirements.push('book cover image')
+    if (!bookAssetStatus.promotionalVideo) missingRequirements.push('promotional video')
+    if (!bookAssetStatus.audioPreview) missingRequirements.push('promotional audio preview')
+    if (chapterCompletion.total === 0) {
+      missingRequirements.push('at least one chapter')
+    } else if (!allChaptersComplete) {
+      missingRequirements.push('audio and video for every chapter')
+    }
+
+    if (missingRequirements.length > 0) {
+      setSubmissionError(
+        `Complete the following before submitting: ${missingRequirements.join(', ')}.`,
+      )
+      return
+    }
+
+    setIsSubmittingForReview(true)
+
+    try {
+      const result = await submitBook(createdBook.id)
+      setSubmittedBook(result)
+      setSuccessMessage('Your book was submitted for admin verification.')
+      setIsBookDetailsExpanded(false)
+    } catch (error) {
+      setSubmissionError(getApiErrorMessage(error))
+    } finally {
+      setIsSubmittingForReview(false)
+    }
+  }
+
+  function cancelBookDetailsEdit() {
+    if (savedForm) {
+      setForm({
+        ...savedForm,
+        authorIds: [...savedForm.authorIds],
+        categoryIds: [...savedForm.categoryIds],
+      })
+    }
+
+    setErrors({})
+    setSubmitError('')
+    setIsBookDetailsExpanded(false)
+    setIsAuthorModalOpen(false)
+  }
+
   function resetForm() {
     setForm(initialForm)
     setErrors({})
     setSubmitError('')
     setSuccessMessage('')
     setCreatedBook(null)
+    setSavedForm(null)
+    setIsBookDetailsExpanded(true)
+    setIsAuthorModalOpen(false)
+    setBookAssetStatus({
+      coverImage: false,
+      promotionalVideo: false,
+      audioPreview: false,
+    })
+    setChapterCompletion({ total: 0, complete: 0 })
+    setSubmissionError('')
+    setSubmittedBook(null)
   }
 
   return (
@@ -415,693 +611,382 @@ const filteredAuthors = authors.filter((author) =>
           </h1>
 
           <p className="mt-3 max-w-2xl text-secondary">
-            Add your book details and save a draft. You can manage its
-            chapters in a later step.
+            Complete each step to prepare your book for admin verification.
           </p>
         </div>
 
-        {/* Creation success */}
-        {successMessage && createdBook && (
-          <div
-            role="status"
-            className="mb-6 rounded-2xl border border-success/20 bg-success/10 p-5 text-success"
-          >
-            <div className="flex items-start gap-3">
-              <CheckCircle className="mt-0.5 h-5 w-5 shrink-0" />
-
-              <div className="min-w-0 flex-1">
-                <h2 className="font-semibold">{successMessage}</h2>
-
-                <p className="mt-1 text-sm">
-                  <span className="font-medium">Book:</span>{' '}
-                  {createdBook.title}
-                </p>
-
-                <p className="mt-1 break-all text-sm">
-                  <span className="font-medium">Book ID:</span>{' '}
-                  {createdBook.id}
-                </p>
-
-                <p className="mt-2 text-sm">
-                  Status: <span className="font-semibold">Draft</span>.
-                  Your book has not been published.
-                </p>
-
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="mt-4 rounded-xl border border-success/30 px-4 py-2 text-sm font-medium transition hover:bg-success/10"
-                >
-                  Create another book
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* General submission error */}
-        {submitError && (
-          <div
-            role="alert"
-            className="mb-6 flex items-start gap-3 rounded-2xl border border-error/20 bg-error/10 p-4 text-error"
-          >
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
-            <p className="text-sm">{submitError}</p>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} noValidate className="space-y-6">
-          {/* Basic details */}
-          <section className="rounded-2xl border border-border bg-surface p-5 sm:p-7">
-            <div className="mb-6 flex items-center gap-3">
+        {/* Step 1: Book information remains visible after the draft is created. */}
+        <section className="mb-6 rounded-2xl border border-border bg-surface p-5 sm:p-7">
+          <div className="mb-6 flex items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-3">
               <div className="rounded-xl bg-background p-3">
                 <BookOpen className="h-5 w-5 text-accent" />
               </div>
 
-              <div>
-                <h2 className="text-lg font-semibold">Book details</h2>
+              <div className="min-w-0">
+                <p className="text-xs font-medium uppercase tracking-wide text-accent">
+                  Step 1
+                </p>
+                <h2 className="text-lg font-semibold">Book information</h2>
                 <p className="mt-1 text-sm text-secondary">
-                  Introduce your book to potential readers.
+                  Add the information readers will see on your book page.
                 </p>
               </div>
             </div>
 
-            <div className="space-y-5">
-              <div>
-                <label htmlFor="title" className={labelClasses}>
-                  Book title <span className="text-error">*</span>
-                </label>
-
-                <input
-                  id="title"
-                  type="text"
-                  maxLength={200}
-                  value={form.title}
-                  onChange={(event) => updateField('title', event.target.value)}
-                  placeholder="Enter the book title"
-                  className={inputClasses}
-                  aria-invalid={Boolean(errors.title)}
-                  aria-describedby={errors.title ? 'title-error' : undefined}
-                />
-
-                {errors.title && (
-                  <p id="title-error" className="mt-2 text-sm text-error">
-                    {errors.title}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label htmlFor="description" className={labelClasses}>
-                  Description <span className="text-error">*</span>
-                </label>
-
-                <textarea
-                  id="description"
-                  rows={5}
-                  maxLength={10000}
-                  value={form.description}
-                  onChange={(event) =>
-                    updateField('description', event.target.value)
-                  }
-                  placeholder="Describe the book, its key ideas, and what readers will learn."
-                  className={inputClasses}
-                  aria-invalid={Boolean(errors.description)}
-                  aria-describedby={
-                    errors.description ? 'description-error' : undefined
-                  }
-                />
-
-                <div className="mt-1 flex justify-between gap-3 text-xs text-secondary">
-                  {errors.description ? (
-                    <p id="description-error" className="text-error">
-                      {errors.description}
-                    </p>
-                  ) : (
-                    <span>Give readers a clear overview.</span>
-                  )}
-
-                  <span>{form.description.length}/10,000</span>
-                </div>
-              </div>
-
-              {/* Authors can be added or removed dynamically. */}
-              <div>
-              {/* Author selection */}
-              <section className="rounded-2xl border border-border bg-surface p-5 sm:p-7">
-                <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                  <div>
-                    <h2 className="text-lg font-semibold">
-                      Authors <span className="text-error">*</span>
-                    </h2>
-                    <p className="mt-1 text-sm text-secondary">
-                      Select existing authors or create a new one.
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAuthorFormError('')
-                      setIsAuthorModalOpen(true)
-                    }}
-                    disabled={form.authorIds.length >= 20}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-accent transition hover:bg-background disabled:opacity-50"
-                  >
-                    <UserPlus className="h-4 w-4" />
-                    Create new author
-                  </button>
-                </div>
-
-                {/* Search authors */}
-                <div className="relative mb-4">
-                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary" />
-
-                  <input
-                    type="search"
-                    value={authorSearch}
-                    onChange={(event) => setAuthorSearch(event.target.value)}
-                    placeholder="Search authors by name..."
-                    className={`${inputClasses} pl-10`}
-                  />
-                </div>
-
-                {isLoadingAuthors ? (
-                  <div className="flex items-center gap-2 py-4 text-sm text-secondary">
-                    <RefreshCw className="h-4 w-4 animate-spin" />
-                    Loading authors...
-                  </div>
-                ) : authorError ? (
-                  <div
-                    role="alert"
-                    className="rounded-xl border border-error/20 bg-error/10 p-4 text-sm text-error"
-                  >
-                    <p>{authorError}</p>
-
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setIsLoadingAuthors(true)
-                        setAuthorError('')
-
-                        try {
-                          setAuthors(await getMyAuthors())
-                        } catch (error) {
-                          setAuthorError(getApiErrorMessage(error))
-                        } finally {
-                          setIsLoadingAuthors(false)
-                        }
-                      }}
-                      className="mt-2 inline-flex items-center gap-2 font-medium underline"
-                    >
-                      <RefreshCw className="h-4 w-4" />
-                      Try again
-                    </button>
-                  </div>
-                ) : filteredAuthors.length === 0 ? (
-                  <div className="rounded-xl border border-border p-5 text-center">
-                    <p className="text-sm font-medium">
-                      {authors.length === 0
-                        ? 'You have not created any authors yet.'
-                        : 'No authors match your search.'}
-                    </p>
-                    <p className="mt-1 text-sm text-secondary">
-                      Create a new author to add them to your book.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {filteredAuthors.map((author) => {
-                      const isSelected = form.authorIds.includes(author.id)
-
-                      return (
-                        <label
-                          key={author.id}
-                          className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${
-                            isSelected
-                              ? 'border-accent bg-background'
-                              : 'border-border hover:bg-background'
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => toggleAuthor(author.id)}
-                            className="mt-1 h-4 w-4 accent-current"
-                          />
-
-                          <span className="min-w-0 flex-1">
-                            <span className="block font-medium">{author.name}</span>
-
-                            {author.origin && (
-                              <span className="mt-1 block text-sm text-secondary">
-                                {author.origin}
-                              </span>
-                            )}
-                          </span>
-
-                          {isSelected && (
-                            <CheckCircle className="h-5 w-5 shrink-0 text-accent" />
-                          )}
-                        </label>
-                      )
-                    })}
-                  </div>
-                )}
-
-                {form.authorIds.length > 0 && (
-                  <p className="mt-4 text-sm text-secondary">
-                    {form.authorIds.length} author
-                    {form.authorIds.length === 1 ? '' : 's'} selected
-                  </p>
-                )}
-
-                {errors.authors && (
-                  <p className="mt-2 text-sm text-error">{errors.authors}</p>
-                )}
-
-                {form.authorIds.length >= 20 && (
-                  <p className="mt-2 text-xs text-secondary">
-                    Maximum of 20 authors reached.
-                  </p>
-                )}
-              </section>
-              </div>
-            </div>
-          </section>
-
-          {/* Category selection */}
-          <section className="rounded-2xl border border-border bg-surface p-5 sm:p-7">
-            <h2 className="text-lg font-semibold">Categories</h2>
-
-            <p className="mt-1 text-sm text-secondary">
-              Select all categories that describe your book.
-            </p>
-
-            <div className="mt-4">
-              {isLoadingCategories ? (
-                <div className="flex items-center gap-2 py-4 text-sm text-secondary">
-                  <RefreshCw className="h-4 w-4 animate-spin" />
-                  Loading categories...
-                </div>
-              ) : categoryError ? (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-error/20 bg-error/10 p-4 text-sm text-error"
-                >
-                  <p>{categoryError}</p>
-
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      setIsLoadingCategories(true)
-                      setCategoryError('')
-
-                      try {
-                        const result = await getBookCategories()
-                        setCategories(result)
-                      } catch (error) {
-                        setCategoryError(getApiErrorMessage(error))
-                      } finally {
-                        setIsLoadingCategories(false)
-                      }
-                    }}
-                    className="mt-3 inline-flex items-center gap-2 font-medium underline"
-                  >
-                    <RefreshCw className="h-4 w-4" />
-                    Try again
-                  </button>
-                </div>
-              ) : categories.length === 0 ? (
-                <div className="rounded-xl border border-border p-4 text-sm text-secondary">
-                  No active categories are available yet. Please try again
-                  later or contact the administrator.
-                </div>
-              ) : (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {categories.map((category) => {
-                    const isSelected = form.categoryIds.includes(category.id)
-
-                    return (
-                      <label
-                        key={category.id}
-                        className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${
-                          isSelected
-                            ? 'border-accent bg-background'
-                            : 'border-border hover:bg-background'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => toggleCategory(category.id)}
-                          className="mt-1 h-4 w-4 accent-current"
-                        />
-
-                        <span className="min-w-0">
-                          <span className="block font-medium">
-                            {category.name}
-                          </span>
-
-                          {category.description && (
-                            <span className="mt-1 block text-sm text-secondary">
-                              {category.description}
-                            </span>
-                          )}
-                        </span>
-                      </label>
-                    )
-                  })}
-                </div>
-              )}
-
-              {errors.categoryIds && (
-                <p className="mt-3 text-sm text-error">
-                  {errors.categoryIds}
-                </p>
-              )}
-
-              {categories.length > 0 && (
-                <p className="mt-3 text-sm text-secondary">
-                  {form.categoryIds.length} categor
-                  {form.categoryIds.length === 1 ? 'y' : 'ies'} selected
-                </p>
-              )}
-            </div>
-          </section>
-
-          {/* Pricing and language */}
-          <section className="rounded-2xl border border-border bg-surface p-5 sm:p-7">
-            <h2 className="text-lg font-semibold">Pricing and language</h2>
-
-            <p className="mt-1 text-sm text-secondary">
-              Set the regular price and an optional discounted price.
-            </p>
-
-            <div className="mt-5 grid gap-5 sm:grid-cols-2">
-              <div>
-                <label htmlFor="price" className={labelClasses}>
-                  Price (₹) <span className="text-error">*</span>
-                </label>
-
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-secondary">
-                    ₹
-                  </span>
-
-                  <input
-                    id="price"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    inputMode="decimal"
-                    value={form.price}
-                    onChange={(event) => updateField('price', event.target.value)}
-                    placeholder="499.00"
-                    className={`${inputClasses} pl-9`}
-                    aria-invalid={Boolean(errors.price)}
-                  />
-                </div>
-
-                {errors.price && (
-                  <p className="mt-2 text-sm text-error">{errors.price}</p>
-                )}
-              </div>
-
-              <div>
-                <label htmlFor="salePrice" className={labelClasses}>
-                  Sale price (₹)
-                </label>
-
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-secondary">
-                    ₹
-                  </span>
-
-                  <input
-                    id="salePrice"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    inputMode="decimal"
-                    value={form.salePrice}
-                    onChange={(event) =>
-                      updateField('salePrice', event.target.value)
-                    }
-                    placeholder="Optional"
-                    className={`${inputClasses} pl-9`}
-                    aria-invalid={Boolean(errors.salePrice)}
-                  />
-                </div>
-
-                {errors.salePrice ? (
-                  <p className="mt-2 text-sm text-error">
-                    {errors.salePrice}
-                  </p>
-                ) : (
-                  <p className="mt-2 text-xs text-secondary">
-                    Must be lower than the regular price.
-                  </p>
-                )}
-              </div>
-
-              <div className="sm:col-span-2">
-                <label htmlFor="language" className={labelClasses}>
-                  Language <span className="text-error">*</span>
-                </label>
-
-                <input
-                  id="language"
-                  type="text"
-                  maxLength={50}
-                  value={form.language}
-                  onChange={(event) =>
-                    updateField('language', event.target.value)
-                  }
-                  placeholder="e.g. en"
-                  className={inputClasses}
-                  aria-invalid={Boolean(errors.language)}
-                />
-
-                {errors.language ? (
-                  <p className="mt-2 text-sm text-error">{errors.language}</p>
-                ) : (
-                  <p className="mt-2 text-xs text-secondary">
-                    Enter the language code or name, such as en or English.
-                  </p>
-                )}
-              </div>
-            </div>
-          </section>
-
-          {/* Optional reader preview */}
-          <section className="rounded-2xl border border-border bg-surface p-5 sm:p-7">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold">Preview text</h2>
-                <p className="mt-1 text-sm text-secondary">
-                  Add a sample of your book for readers.
-                </p>
-              </div>
-
-              <span className="rounded-full border border-border px-3 py-1 text-xs text-secondary">
-                Optional
-              </span>
-            </div>
-
-            <textarea
-              id="previewText"
-              rows={5}
-              maxLength={5000}
-              value={form.previewText}
-              onChange={(event) =>
-                updateField('previewText', event.target.value)
-              }
-              placeholder="Enter a short sample from your book..."
-              className={`${inputClasses} mt-4`}
-              aria-invalid={Boolean(errors.previewText)}
-            />
-
-            <div className="mt-1 flex justify-between gap-3 text-xs text-secondary">
-              {errors.previewText ? (
-                <p className="text-error">{errors.previewText}</p>
-              ) : (
-                <span>Help readers understand what is inside.</span>
-              )}
-
-              <span>{form.previewText.length}/5,000</span>
-            </div>
-          </section>
-
-          {/* Form actions */}
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={resetForm}
-              disabled={
-                isSubmitting ||
-                Boolean(createdBook) ||
-                isLoadingCategories ||
-                Boolean(categoryError) ||
-                categories.length === 0
-             }
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-5 py-3 font-medium transition hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <X className="h-4 w-4" />
-              Reset form
-            </button>
-
-            <button
-              type="submit"
-              disabled={
-                isSubmitting ||
-                isLoadingCategories ||
-                Boolean(categoryError) ||
-                categories.length === 0
-              }
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-6 py-3 font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isSubmitting ? (
-                <>
-                  <RefreshCw className="h-4 w-4 animate-spin" />
-                  Creating draft...
-                </>
-              ) : (
-                <>
-                  <Plus className="h-4 w-4" />
-                  Create draft
-                </>
-              )}
-            </button>
+            {createdBook && !submittedBook && !isBookDetailsExpanded && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSubmitError('')
+                  setIsBookDetailsExpanded(true)
+                }}
+                className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-medium transition hover:bg-background"
+              >
+                <Pencil className="h-4 w-4" />
+                Edit details
+                <ChevronDown className="h-4 w-4" />
+              </button>
+            )}
           </div>
 
-          <p className="text-center text-xs text-secondary">
-            Your book will be saved as a draft. Creating it does not publish it.
-          </p>
-        </form>
-        {/* Create author modal         */}
-        {isAuthorModalOpen && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget && !isCreatingAuthor) {
-                setIsAuthorModalOpen(false)
-              }
-            }}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="create-author-title"
-              className="w-full max-w-lg rounded-2xl border border-border bg-surface p-6 shadow-xl"
-            >
-              <div className="mb-5 flex items-start justify-between gap-3">
-                <div>
-                  <h2 id="create-author-title" className="text-xl font-semibold">
-                    Create a new author
-                  </h2>
-                  <p className="mt-1 text-sm text-secondary">
-                    Add an author to your publisher profile.
+          {/* Collapsed summary shown after the first successful draft creation. */}
+          {createdBook && !isBookDetailsExpanded && savedForm && (
+            <div className="space-y-4">
+              <div
+                role="status"
+                className="rounded-xl border border-success/20 bg-success/10 p-4 text-success"
+              >
+                <div className="flex items-start gap-3">
+                  <CheckCircle className="mt-0.5 h-5 w-5 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="font-semibold">
+                      {successMessage || 'Your book draft is saved.'}
+                    </p>
+                    <p className="mt-1 text-sm">
+                      {submittedBook ? (
+                        <>
+                          Status: <span className="font-semibold">Pending review</span>.
+                          Your book has been submitted for admin verification.
+                        </>
+                      ) : (
+                        <>
+                          Status: <span className="font-semibold">Draft</span>.
+                          Your book has not been submitted for verification.
+                        </>
+                      )}
+                    </p>
+                    <p className="mt-1 break-all text-xs">
+                      Book ID: {createdBook.id}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-secondary">Book title</p>
+                  <p className="mt-1 font-semibold">{savedForm.title}</p>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-secondary">Authors</p>
+                  <p className="mt-1 text-sm">
+                    {authors
+                      .filter((author) => savedForm.authorIds.includes(author.id))
+                      .map((author) => author.name)
+                      .join(', ') || `${savedForm.authorIds.length} selected`}
                   </p>
                 </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-secondary">Categories</p>
+                  <p className="mt-1 text-sm">
+                    {categories
+                      .filter((category) => savedForm.categoryIds.includes(category.id))
+                      .map((category) => category.name)
+                      .join(', ') || `${savedForm.categoryIds.length} selected`}
+                  </p>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-secondary">Price</p>
+                  <p className="mt-1 text-sm">
+                    ₹{savedForm.price}
+                    {savedForm.salePrice ? ` · Sale ₹${savedForm.salePrice}` : ''}
+                  </p>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-secondary">Language</p>
+                  <p className="mt-1 text-sm">{savedForm.language}</p>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-secondary">Reader preview</p>
+                  <p className="mt-1 text-sm">
+                    {savedForm.previewText ? 'Added' : 'Not provided'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="border-t border-border pt-4">
+                <p className="text-xs font-medium text-secondary">Description</p>
+                <p className="mt-1 whitespace-pre-wrap text-sm text-primary">
+                  {savedForm.description}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Initial creation form and edit form share the same controlled fields. */}
+          {(!createdBook || (isBookDetailsExpanded && !submittedBook)) && (
+            <form onSubmit={handleSubmit} noValidate className="space-y-6">
+              {submitError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-3 rounded-xl border border-error/20 bg-error/10 p-4 text-error"
+                >
+                  <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+                  <p className="text-sm">{submitError}</p>
+                </div>
+              )}
+
+              <div className="space-y-5">
+                <BookInformationForm
+                  title={form.title}
+                  description={form.description}
+                  titleError={errors.title}
+                  descriptionError={errors.description}
+                  onTitleChange={(value) => updateField('title', value)}
+                  onDescriptionChange={(value) => updateField('description', value)}
+                />
+
+                <AuthorSelection
+                  authors={authors}
+                  selectedAuthorIds={form.authorIds}
+                  isLoading={isLoadingAuthors}
+                  error={authorError}
+                  fieldError={errors.authors}
+                  onToggle={toggleAuthor}
+                  onCreateClick={() => {
+                    setAuthorFormError('')
+                    setIsAuthorModalOpen(true)
+                  }}
+                  onRetry={handleRetryAuthors}
+                />
+              </div>
+
+              <CategorySelection
+                categories={categories}
+                selectedCategoryIds={form.categoryIds}
+                isLoading={isLoadingCategories}
+                error={categoryError}
+                fieldError={errors.categoryIds}
+                onToggle={toggleCategory}
+                onRetry={handleRetryCategories}
+              />
+
+              <BookPricingLanguageForm
+                price={form.price}
+                salePrice={form.salePrice}
+                language={form.language}
+                priceError={errors.price}
+                salePriceError={errors.salePrice}
+                languageError={errors.language}
+                onPriceChange={(value) => updateField('price', value)}
+                onSalePriceChange={(value) => updateField('salePrice', value)}
+                onLanguageChange={(value) => updateField('language', value)}
+              />
+
+              <PreviewTextForm
+                previewText={form.previewText}
+                error={errors.previewText}
+                onPreviewTextChange={(value) => updateField('previewText', value)}
+              />
+
+              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                {createdBook ? (
+                  <button
+                    type="button"
+                    onClick={cancelBookDetailsEdit}
+                    disabled={isSubmitting}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-5 py-3 font-medium transition hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <X className="h-4 w-4" />
+                    Cancel editing
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={resetForm}
+                    disabled={isSubmitting}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-5 py-3 font-medium transition hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <X className="h-4 w-4" />
+                    Reset form
+                  </button>
+                )}
 
                 <button
-                  type="button"
-                  onClick={() => setIsAuthorModalOpen(false)}
-                  disabled={isCreatingAuthor}
-                  aria-label="Close modal"
-                  className="rounded-lg p-2 text-secondary transition hover:bg-background"
+                  type="submit"
+                  disabled={
+                    isSubmitting ||
+                    isLoadingCategories ||
+                    Boolean(categoryError) ||
+                    categories.length === 0
+                  }
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-6 py-3 font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <X className="h-5 w-5" />
+                  {isSubmitting ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                      {createdBook ? 'Saving changes...' : 'Creating draft...'}
+                    </>
+                  ) : (
+                    <>
+                      {createdBook ? <CheckCircle className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                      {createdBook ? 'Save changes' : 'Create draft & Continue '}
+                    </>
+                  )}
                 </button>
               </div>
 
-              {authorFormError && (
-                <div
-                  role="alert"
-                  className="mb-4 rounded-xl border border-error/20 bg-error/10 p-3 text-sm text-error"
-                >
-                  {authorFormError}
-                </div>
+              {!createdBook && (
+                <p className="text-center text-xs text-secondary">
+                  Your book will be saved as a draft.You can upload the book media and chapter after creting draft.
+                  Creating draft does not publish it.
+                </p>
               )}
+            </form>
+          )}
+        </section>
 
-              <form onSubmit={handleCreateAuthor} className="space-y-4">
-                <div>
-                  <label htmlFor="authorName" className={labelClasses}>
-                    Author name <span className="text-error">*</span>
-                  </label>
-                  <input
-                    id="authorName"
-                    type="text"
-                    value={authorName}
-                    onChange={(event) => setAuthorName(event.target.value)}
-                    placeholder="Enter author name"
-                    maxLength={150}
-                    className={inputClasses}
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="authorOrigin" className={labelClasses}>
-                    Origin
-                  </label>
-                  <input
-                    id="authorOrigin"
-                    type="text"
-                    value={authorOrigin}
-                    onChange={(event) => setAuthorOrigin(event.target.value)}
-                    placeholder="e.g. Kerala, India"
-                    className={inputClasses}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="authorBio" className={labelClasses}>
-                    Biography
-                  </label>
-                  <textarea
-                    id="authorBio"
-                    rows={4}
-                    value={authorBio}
-                    onChange={(event) => setAuthorBio(event.target.value)}
-                    placeholder="Write a short author biography..."
-                    className={inputClasses}
-                  />
-                </div>
-
-                <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setIsAuthorModalOpen(false)}
-                    disabled={isCreatingAuthor}
-                    className="rounded-xl border border-border px-5 py-3 text-sm font-medium transition hover:bg-background disabled:opacity-50"
-                  >
-                    Cancel
-                  </button>
-
-                  <button
-                    type="submit"
-                    disabled={isCreatingAuthor || !authorName.trim()}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {isCreatingAuthor ? (
-                      <>
-                        <RefreshCw className="h-4 w-4 animate-spin" />
-                        Creating...
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="h-4 w-4" />
-                        Create author
-                      </>
-                    )}
-                  </button>
-                </div>
-              </form>
-            </div>
+        {/* Step 2 and Step 3 remain available until the draft is submitted. */}
+        {createdBook && !submittedBook && (
+          <div ref={bookMediaStepRef} className="scroll-mt-6">
+            <BookMediaManagement
+              bookId={createdBook.id}
+              onRequiredAssetsChange={handleRequiredBookAssetsChange}
+            />
           </div>
         )}
+
+        {createdBook && !submittedBook && (
+          <BookChapterManagement
+            bookId={createdBook.id}
+            onChapterCompletionChange={handleChapterCompletionChange}
+          />
+        )}
+
+        {/* Final step: submit this draft for admin verification. */}
+        {createdBook && !submittedBook && (
+          <section className="mt-6 rounded-2xl border border-border bg-surface p-5 sm:p-7">
+            <div className="mb-5">
+              <p className="text-sm font-medium text-accent">Final step</p>
+              <h2 className="mt-1 text-xl font-semibold">Submit for admin verification</h2>
+              <p className="mt-2 max-w-2xl text-sm text-secondary">
+                Once submitted, an admin will review your book information, cover,
+                promotional media and chapters. The admin may approve or reject the
+                submission. A rejected book can be corrected and submitted again.
+              </p>
+            </div>
+
+            <div className="mb-5 grid gap-3 sm:grid-cols-2">
+              {([
+                ['Book cover image', bookAssetStatus.coverImage],
+                ['Promotional video', bookAssetStatus.promotionalVideo],
+                ['Promotional audio preview', bookAssetStatus.audioPreview],
+                [
+                  `Chapters (${chapterCompletion.complete}/${chapterCompletion.total} complete)`,
+                  allChaptersComplete,
+                ],
+              ] as Array<[string, boolean]>).map(([label, complete]) => (
+                <div key={label} className="flex items-center gap-2 rounded-lg border border-border bg-background p-3 text-sm">
+                  {complete ? (
+                    <CheckCircle className="h-4 w-4 shrink-0 text-success" />
+                  ) : (
+                    <AlertCircle className="h-4 w-4 shrink-0 text-warning" />
+                  )}
+                  <span>{label}</span>
+                  <span className={`ml-auto text-xs font-medium ${complete ? 'text-success' : 'text-secondary'}`}>
+                    {complete ? 'Complete' : 'Required'}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {submissionError && (
+              <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-error/20 bg-error/10 p-4 text-sm text-error">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <p>{submissionError}</p>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-secondary">
+                Your book remains a draft until you submit it. Submission does not publish it.
+              </p>
+              <button
+                type="button"
+                onClick={() => void handleSubmitForVerification()}
+                disabled={
+                  isSubmittingForReview ||
+                  !allRequiredBookAssetsComplete ||
+                  !allChaptersComplete
+                }
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-6 py-3 font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isSubmittingForReview ? (
+                  <>
+                    <RefreshCw className="h-4 w-4 animate-spin" />
+                    Submitting for verification...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle className="h-4 w-4" />
+                    Submit book for verification
+                  </>
+                )}
+              </button>
+            </div>
+          </section>
+        )}
+
+        {submittedBook && (
+          <section role="status" className="mt-6 rounded-2xl border border-success/20 bg-success/10 p-5 text-success sm:p-7">
+            <div className="flex items-start gap-3">
+              <CheckCircle className="mt-0.5 h-6 w-6 shrink-0" />
+              <div className="min-w-0">
+                <h2 className="text-xl font-semibold">Book submitted successfully</h2>
+                <p className="mt-2 text-sm">
+                  <span className="font-semibold">{submittedBook.title}</span> is now
+                  pending admin verification. An admin will review its details and
+                  uploaded content, then approve or reject the submission.
+                </p>
+                <p className="mt-2 text-sm">
+                  Status: <span className="font-semibold">Pending review</span>
+                </p>
+                <p className="mt-1 break-all text-xs">Book ID: {submittedBook.id}</p>
+                <p className="mt-3 text-sm">
+                  If the book is rejected, you can make the requested corrections and
+                  submit it again.
+                </p>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Create author modal */}
+        {isBookDetailsExpanded && isAuthorModalOpen && (
+            <CreateAuthorModal
+              authorName={authorName}
+              authorOrigin={authorOrigin}
+              authorBio={authorBio}
+              authorFormError={authorFormError}
+              isCreatingAuthor={isCreatingAuthor}
+              onNameChange={setAuthorName}
+              onOriginChange={setAuthorOrigin}
+              onBioChange={setAuthorBio}
+              onSubmit={handleCreateAuthor}
+              onClose={() => setIsAuthorModalOpen(false)}
+            />
+          )}
       </div>
     </main>
   )

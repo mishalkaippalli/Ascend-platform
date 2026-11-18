@@ -20,3 +20,31 @@ export interface CreateBookResponse {
     status: 'draft'
   }
 }
+
+// The API returns these fields after updating an existing draft.
+export interface UpdateBookResponse {
+  success: boolean
+  message: string
+  data: {
+    id: string
+    title: string
+    slug: string
+    status: 'draft' | 'rejected'
+    updatedAt: string
+  }
+}
+
+
+// Returned after the publisher submits a draft for admin verification.
+export interface SubmitBookResponse {
+  success: boolean
+  message: string
+  data: {
+    id: string
+    title: string
+    slug: string
+    status: 'pending_review'
+    submittedAt: string
+    submissionCount: number
+  }
+}
