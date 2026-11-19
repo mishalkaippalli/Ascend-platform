@@ -9,7 +9,7 @@ export interface ICreateBookDTO {
   salePrice?: number;
 
   language: string;
-  previewText?: string;
+  previewText: string;
 }
 
 export interface IUpdateBookDTO {

@@ -29,7 +29,7 @@ export const createBookSchema = z.object({
   salePrice: z.number().finite().nonnegative().optional(),
 
   language: z.string().trim().min(1).max(50),
-  previewText: z.string().trim().max(5000).optional(),
+  previewText: z.string().trim().min(1, "Preview text is required."),
 });
 
 export const updateBookSchema = z

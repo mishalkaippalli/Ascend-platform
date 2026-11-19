@@ -63,6 +63,12 @@ export class BookService implements IBookService {
       throw new BadRequestError('Book title is required.');
     }
 
+    const previewText = data.previewText.trim();
+
+    if (!previewText) {
+      throw new BadRequestError('Preview text is required.');
+    }
+
     const baseSlug = slugify(title, {
       lower: true,
       strict: true,
@@ -156,7 +162,7 @@ export class BookService implements IBookService {
       );
     }
 
-    return this._bookRepository.create({
+    const bookData = {
       publisherId: publisher._id,
       title,
       slug,
@@ -166,11 +172,11 @@ export class BookService implements IBookService {
       priceInPaise,
       ...(salePriceInPaise !== undefined ? { salePriceInPaise } : {}),
       language: data.language.trim().toLowerCase(),
-      ...(data.previewText !== undefined
-        ? { previewText: data.previewText.trim() }
-        : {}),
+      previewText,
       status: BookStatus.DRAFT,
-    });
+    };
+
+   return this._bookRepository.create(bookData);
   }
 
   async updateBook(
@@ -378,7 +384,13 @@ export class BookService implements IBookService {
     }
 
     if (data.previewText !== undefined) {
-      updateData.previewText = data.previewText.trim();
+      const previewText = data.previewText.trim();
+
+      if (!previewText) {
+        throw new BadRequestError('Preview text cannot be empty.');
+      }
+
+      updateData.previewText = previewText;
     }
 
     const updatedBook = await this._bookRepository.updateById(
@@ -627,6 +639,38 @@ export class BookService implements IBookService {
     };
   }
 
+  private async validateUploadedMedia(
+  key: string,
+  allowedContentTypes: readonly string[],
+  mediaLabel: string,
+): Promise<void> {
+  const metadata = await this._storageService.getObjectMetadata(key);
+
+  if (!metadata) {
+    throw new BadRequestError(
+      `${mediaLabel} was not found in storage. Please upload it again.`,
+    );
+  }
+
+  if (
+    !metadata.contentType ||
+    !allowedContentTypes.includes(metadata.contentType)
+  ) {
+    throw new BadRequestError(
+      `${mediaLabel} has an unsupported content type.`,
+    );
+  }
+
+  if (
+    metadata.contentLength === undefined ||
+    !Number.isInteger(metadata.contentLength) ||
+    metadata.contentLength <= 0
+  ) {
+    throw new BadRequestError(
+      `${mediaLabel} is empty or has an invalid file size.`,
+    );
+  }
+}
   async submitBook(
     userId: Types.ObjectId,
     bookId: string,
@@ -699,6 +743,12 @@ export class BookService implements IBookService {
       );
     }
 
+    if (!book.previewText?.trim()) {
+        throw new BadRequestError(
+            "Preview text is required before submitting the book."
+        );
+    }
+
     const coverImageKey = book.coverImage?.key;
 
     if (!coverImageKey) {
@@ -707,24 +757,58 @@ export class BookService implements IBookService {
       );
     }
 
-    const coverMetadata =
-      await this._storageService.getObjectMetadata(coverImageKey);
+    await this.validateUploadedMedia(
+      coverImageKey,
+      BOOK_ASSET_CONFIG.coverImage.allowedContentTypes,
+      'Cover image',
+    );
 
-    const coverConfig = BOOK_ASSET_CONFIG.coverImage;
+    const promotionalVideo = book.promotionalVideo;
 
-    if (
-      !coverMetadata ||
-      !coverMetadata.contentType ||
-      !coverConfig.allowedContentTypes.includes(coverMetadata.contentType) ||
-      coverMetadata.contentLength === undefined ||
-      coverMetadata.contentLength <= 0
-    ) {
+    if (!promotionalVideo?.key) {
       throw new BadRequestError(
-        'The uploaded cover image is invalid or could not be found.',
+        'A promotional video is required before submitting the book.',
       );
     }
 
-    // Retrieve the book chapters.
+    if (
+      !Number.isInteger(promotionalVideo.durationSeconds) ||
+      promotionalVideo.durationSeconds <= 0
+    ) {
+      throw new BadRequestError(
+        'Promotional video must have a valid duration.',
+      );
+    }
+
+    await this.validateUploadedMedia(
+      promotionalVideo.key,
+      BOOK_ASSET_CONFIG.promotionalVideo.allowedContentTypes,
+      'Promotional video',
+    );
+
+    const audioPreview = book.audioPreview;
+
+    if (!audioPreview?.key) {
+      throw new BadRequestError(
+        'A promotional audio preview is required before submitting the book.',
+      );
+    }
+
+    if (
+      !Number.isInteger(audioPreview.durationSeconds) ||
+      audioPreview.durationSeconds <= 0
+    ) {
+      throw new BadRequestError(
+        'Promotional audio must have a valid duration.',
+      );
+    }
+
+    await this.validateUploadedMedia(
+      audioPreview.key,
+      BOOK_ASSET_CONFIG.audioPreview.allowedContentTypes,
+      'Promotional audio preview',
+    );
+
     const chapters = await this._bookChapterRepository.findByBookId(
       book._id,
     );

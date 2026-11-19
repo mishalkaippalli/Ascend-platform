@@ -32,7 +32,7 @@ export interface IBook {
   // Promotional audio sample for readers.
   audioPreview?: IBookPromotionalAsset;
 
-  previewText?: string;
+  previewText: string;
 
   categoryIds: Types.ObjectId[];
 
@@ -161,6 +161,7 @@ const bookSchema = new Schema<IBook>(
 
     previewText: {
       type: String,
+      required: true,
       trim: true,
     },
 
