@@ -108,7 +108,7 @@ function BookPricingLanguageForm({
             maxLength={50}
             value={language}
             onChange={(event) => onLanguageChange(event.target.value)}
-            placeholder="e.g. en"
+            placeholder="English"
             className={inputClasses}
             aria-invalid={Boolean(languageError)}
           />
@@ -117,7 +117,7 @@ function BookPricingLanguageForm({
             <p className="mt-2 text-sm text-error">{languageError}</p>
           ) : (
             <p className="mt-2 text-xs text-secondary">
-              Enter the language code or name, such as en or English.
+              Enter the language.
             </p>
           )}
         </div>

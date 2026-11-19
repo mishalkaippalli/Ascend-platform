@@ -59,7 +59,7 @@ const initialForm = {
   categoryIds: [] as string[],
   price: '',
   salePrice: '',
-  language: 'en',
+  language: '',
   previewText: '',
 }
 
@@ -436,9 +436,17 @@ const handleRetryCategories = async () => {
       nextErrors.language = 'Language cannot exceed 50 characters.'
     }
 
-    if (form.previewText.trim().length > 5000) {
-      nextErrors.previewText = 'Preview text cannot exceed 5,000 characters.'
-    }
+  const previewText = form.previewText.trim()
+
+  if (!previewText) {
+    nextErrors.previewText = 'Preview text is required.'
+  } else if (previewText.length < 200) {
+    nextErrors.previewText =
+      'Preview text must contain at least 200 characters.'
+  } else if (previewText.length > 5000) {
+    nextErrors.previewText =
+      'Preview text cannot exceed 5,000 characters.'
+  }
 
     return nextErrors
   }
@@ -479,10 +487,7 @@ const handleRetryCategories = async () => {
       payload.salePrice = Number(form.salePrice)
     }
 
-    if (form.previewText.trim() || createdBook) {
-      // Sending an empty string while editing lets the publisher clear the preview text.
-      payload.previewText = form.previewText.trim()
-    }
+    payload.previewText = form.previewText.trim()
 
     setIsSubmitting(true)
 
