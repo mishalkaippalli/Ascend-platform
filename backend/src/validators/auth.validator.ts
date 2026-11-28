@@ -1,3 +1,4 @@
+import { VALIDATION_MESSAGES } from '../constants/messages';
 import { z } from 'zod';
 
 export const signupSchema = z.object({
@@ -5,14 +6,14 @@ export const signupSchema = z.object({
     .string()
     .trim()
     .min(3, 'Name must be at least 3 characters')
-    .max(50, 'Name must not exceed 50 characters'),
+    .max(50, VALIDATION_MESSAGES.NAME_MAX_LENGTH),
 
-  email: z.string().trim().email('Please provide a valid email address'),
+  email: z.string().trim().email(VALIDATION_MESSAGES.EMAIL_REQUIRED_FORMAT),
 
   password: z
     .string()
-    .min(8, 'Password must be at least 8 characters')
-    .max(128, 'Password must not exceed 128 characters'),
+    .min(8, VALIDATION_MESSAGES.PASSWORD_MIN_LENGTH)
+    .max(128, VALIDATION_MESSAGES.PASSWORD_MAX_LENGTH),
 });
 
 export const loginSchema = z.object({
@@ -22,7 +23,7 @@ export const loginSchema = z.object({
 
 export const verifyOtpSchema = z.object({
   email: z.email(),
-  otp: z.string().regex(/^\d{6}$/, 'OTP must be 6 digits'),
+  otp: z.string().regex(/^\d{6}$/, VALIDATION_MESSAGES.OTP_LENGTH),
 });
 
 export const resendOtpSchema = z.object({
@@ -34,14 +35,14 @@ export const resendOtpSchema = z.object({
 });
 
 export const forgotPasswordSchema = z.object({
-  email: z.string().email('Invalid email address'),
+  email: z.string().email(VALIDATION_MESSAGES.INVALID_EMAIL),
 });
 
 export const verifyResetOtpSchema = z.object({
-  email: z.string().email('Invalid email address'),
+  email: z.string().email(VALIDATION_MESSAGES.INVALID_EMAIL),
   otp: z
     .string()
-    .length(6, 'OTP must be 6 digits')
+    .length(6, VALIDATION_MESSAGES.OTP_LENGTH)
     .regex(/^\d+$/, 'OTP must contain only digits'),
 });
 
@@ -52,7 +53,7 @@ export const resetPasswordSchema = z.object({
 
   newPassword: z
     .string()
-    .min(8, 'Password must be at least 8 characters'),
+    .min(8, VALIDATION_MESSAGES.PASSWORD_MIN_LENGTH),
 });
 
 export type SignupInput = z.infer<typeof signupSchema>;

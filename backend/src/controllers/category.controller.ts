@@ -1,3 +1,4 @@
+import { CATEGORY_MESSAGES } from '../constants/messages';
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
 
@@ -41,7 +42,7 @@ export class CategoryController {
     sendSuccessResponse(
       res,
       HttpStatusCode.OK,
-      'Categories retrieved successfully.',
+      CATEGORY_MESSAGES.LIST_RETRIEVED,
       categories,
     );
   }
@@ -54,7 +55,7 @@ export class CategoryController {
       typeof categoryId !== 'string' ||
       !Types.ObjectId.isValid(categoryId)
     ) {
-      throw new BadRequestError('Invalid category ID.');
+      throw new BadRequestError(CATEGORY_MESSAGES.INVALID_ID);
     }
 
     const category = await this._categoryService.updateCategory(
@@ -80,7 +81,7 @@ export class CategoryController {
       typeof categoryId !== 'string' ||
       !Types.ObjectId.isValid(categoryId)
     ) {
-      throw new BadRequestError('Invalid category ID.');
+      throw new BadRequestError(CATEGORY_MESSAGES.INVALID_ID);
     }
 
     const category = await this._categoryService.updateCategoryStatus(
@@ -101,7 +102,7 @@ export class CategoryController {
     sendSuccessResponse(
         res,
         HttpStatusCode.OK,
-        'Categories retrieved successfully.',
+        CATEGORY_MESSAGES.LIST_RETRIEVED,
         categories,
       );
   }

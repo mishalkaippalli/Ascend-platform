@@ -1,3 +1,4 @@
+import { AUTH_MESSAGES, PUBLISHER_MESSAGES } from '../constants/messages';
 import { NextFunction, Request, Response } from 'express';
 
 import { IPublisherSignupDTO } from '../dtos/publisher.dto';
@@ -56,12 +57,12 @@ export class PublisherController {
       const { publisherId } = req.params;
 
       if (typeof publisherId !== 'string') {
-        throw new BadRequestError('Invalid publisher ID');
+        throw new BadRequestError(PUBLISHER_MESSAGES.INVALID_ID);
       }
 
       // The authenticated admin's ID is attached by authentication middleware.
         if (!req.user) {
-          throw new UnauthorizedError('Authentication required');
+          throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
         }
 
         const adminId = req.user.id;
@@ -91,16 +92,16 @@ export class PublisherController {
       const { publisherId } = req.params;
 
       if (typeof publisherId !== 'string') {
-        throw new BadRequestError('Invalid publisher ID');
+        throw new BadRequestError(PUBLISHER_MESSAGES.INVALID_ID);
       }
 
       const { reason } = req.body;
       if (typeof reason !== 'string' || !reason.trim()) {
-        throw new BadRequestError('Rejection reason is required');
+        throw new BadRequestError(PUBLISHER_MESSAGES.REJECTION_REASON_REQUIRED);
       }
 
       if (!req.user) {
-        throw new UnauthorizedError('Authentication required');
+        throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
       }
 
       const publisher = await this._publisherService.rejectPublisher(
@@ -126,7 +127,7 @@ export class PublisherController {
   ): Promise<void> {
     try {
       if (!req.user) {
-        throw new UnauthorizedError('Authentication required');
+        throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
       }
 
       const userId = req.user.id;
@@ -152,7 +153,7 @@ export class PublisherController {
   ): Promise<void> {
     try {
       if (!req.user) {
-        throw new UnauthorizedError('Authentication required');
+        throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
       }
 
       const userId = req.user.id;

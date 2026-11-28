@@ -1,3 +1,4 @@
+import { AUTH_MESSAGES } from '../constants/messages';
 import { Request, Response } from 'express';
 import { Types } from 'mongoose';
 
@@ -13,7 +14,7 @@ export class BookController {
   async createBook(req: Request, res: Response): Promise<void> {
    // req.user is set by authentication middleware
     if (!req.user) {
-      throw new UnauthorizedError('Authentication required');
+      throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
     }
 
     const userId = new Types.ObjectId(req.user.id);

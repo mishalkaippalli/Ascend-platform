@@ -1,3 +1,4 @@
+import { AUTH_MESSAGES } from '../constants/messages';
 import { Request, Response, NextFunction } from 'express';
 
 import { UnauthorizedError } from '../errors/unauthorized.error';
@@ -14,7 +15,7 @@ export class AuthenticateMiddleware {
     const authorization = req.headers.authorization;
 
     if (!authorization) {
-      throw new UnauthorizedError('Authentication required');
+      throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
     }
 
     const [scheme, token] = authorization.split(' ');
