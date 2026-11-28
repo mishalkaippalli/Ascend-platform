@@ -1,3 +1,4 @@
+import { ROUTES } from '../constants/routes';
 import { Router } from 'express';
 
 import { authorController } from '../config/dependencies';
@@ -26,20 +27,20 @@ router.use(
 
 
 router.post(
-  '/',
+  ROUTES.AUTHORS.ROOT,
   validate(createAuthorSchema),
   authorController.createAuthor.bind(authorController),
 );
 
 
 router.get(
-  '/',
+  ROUTES.AUTHORS.ROOT,
   authorController.getMyAuthors.bind(authorController),
 );
 
 
 router.patch(
-  '/:authorId',
+  ROUTES.AUTHORS.BY_ID,
   validate(updateAuthorSchema),
   authorController.updateAuthor.bind(authorController),
 );

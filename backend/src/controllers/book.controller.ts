@@ -1,4 +1,4 @@
-import { AUTH_MESSAGES } from '../constants/messages';
+import { AUTH_MESSAGES, BOOK_MESSAGES } from '../constants/messages';
 import { Request, Response } from 'express';
 import { Types } from 'mongoose';
 
@@ -47,7 +47,7 @@ export class BookController {
     const bookId = req.params.bookId;
 
     if (typeof bookId !== 'string') {
-      throw new BadRequestError('Invalid book ID.');
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_ID);
     }
 
     const updatedBook = await this._bookService.updateBook(
@@ -60,13 +60,7 @@ export class BookController {
       res,
       HttpStatusCode.OK,
       'Book updated successfully.',
-      {
-        id: updatedBook._id.toString(),
-        title: updatedBook.title,
-        slug: updatedBook.slug,
-        status: updatedBook.status,
-        updatedAt: updatedBook.updatedAt,
-      },
+      updatedBook,
     );
   }
 
@@ -77,7 +71,7 @@ export class BookController {
 
     const { bookId } = req.params;
     if (typeof bookId !== 'string' || !Types.ObjectId.isValid(bookId)) {
-      throw new BadRequestError('Invalid book ID.');
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_ID);
     }
 
     const result = await this._bookService.deleteBook(
@@ -102,7 +96,7 @@ export class BookController {
     const bookId = req.params.bookId;
 
     if (typeof bookId !== 'string') {
-      throw new BadRequestError('Invalid book ID.');
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_ID);
     }
 
     const result = await this._bookService.generateAssetUploadUrl(
@@ -128,7 +122,7 @@ export class BookController {
     const bookId = req.params.bookId;
 
     if (typeof bookId !== 'string') {
-      throw new BadRequestError('Invalid book ID.');
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_ID);
     }
 
     const result = await this._bookService.completeAssetUpload(
@@ -154,7 +148,7 @@ export class BookController {
     const bookId = req.params.bookId;
 
     if (typeof bookId !== 'string') {
-      throw new BadRequestError('Invalid book ID.');
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_ID);
     }
 
     const submittedBook = await this._bookService.submitBook(
@@ -166,14 +160,7 @@ export class BookController {
       res,
       HttpStatusCode.OK,
       'Book submitted for verification successfully.',
-      {
-        id: submittedBook._id.toString(),
-        title: submittedBook.title,
-        slug: submittedBook.slug,
-        status: submittedBook.status,
-        submittedAt: submittedBook.submittedAt,
-        submissionCount: submittedBook.submissionCount,
-      },
+      submittedBook,
     );
   }
 
@@ -192,21 +179,11 @@ export class BookController {
       options,
     );
 
-    const totalPages = Math.ceil(result.total / options.limit);
-
     sendSuccessResponse(
       res,
       HttpStatusCode.OK,
       'Publisher books retrieved successfully.',
-      {
-        books: result.books,
-        pagination: {
-          page: options.page,
-          limit: options.limit,
-          total: result.total,
-          totalPages,
-        },
-      },
+      result,
     );
   }
 
@@ -222,7 +199,7 @@ export class BookController {
     const bookId = req.params.bookId;
 
     if (typeof bookId !== 'string') {
-      throw new BadRequestError('Invalid book ID.');
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_ID);
     }
 
     const book = await this._bookService.getPublisherBookDetails(

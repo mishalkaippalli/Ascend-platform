@@ -1,7 +1,14 @@
+import { BOOK_MESSAGES, PUBLISHER_MESSAGES } from '../../constants/messages';
 import slugify from 'slugify';
 import mongoose, { Types } from 'mongoose';
 
-import type { ICreateBookDTO, ICreateBookResponseDTO, IUpdateBookDTO } from '../../dtos/book.dto';
+import type {
+  ICreateBookDTO,
+  ICreateBookResponseDTO,
+  ISubmitBookResponseDTO,
+  IUpdateBookDTO,
+  IUpdateBookResponseDTO,
+} from '../../dtos/book.dto';
 import type { IPublisherRepository } from '../../interfaces/repository/IPublisherRepository';
 import type { IBookChapterRepository } from '../../interfaces/repository/IBookChapterRepository';
 import type {
@@ -67,7 +74,7 @@ export class BookService implements IBookService {
   ): Promise<IDeleteBookResult> {
     const publisher = await this._publisherRepository.findByUserId(userId);
     if (!publisher) {
-      throw new NotFoundError('Publisher profile not found.');
+      throw new NotFoundError(PUBLISHER_MESSAGES.PROFILE_NOT_FOUND);
     }
     if (publisher.verification.status !== PublisherVerificationStatus.APPROVED) {
       throw new ForbiddenError(
@@ -85,7 +92,7 @@ export class BookService implements IBookService {
           session,
         );
         if (!book) {
-          throw new NotFoundError('Book not found.');
+          throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
         }
         if (!allowedStatuses.includes(book.status)) {
           throw new ForbiddenError(
@@ -134,7 +141,7 @@ export class BookService implements IBookService {
           session,
         );
         if (!deletedBook) {
-          throw new NotFoundError('Book not found.');
+          throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
         }
 
         return {
@@ -156,7 +163,7 @@ export class BookService implements IBookService {
     const publisher = await this._publisherRepository.findByUserId(userId);
 
     if (!publisher) {
-      throw new NotFoundError('Publisher profile not found.');
+      throw new NotFoundError(PUBLISHER_MESSAGES.PROFILE_NOT_FOUND);
     }
 
     if (
@@ -170,7 +177,7 @@ export class BookService implements IBookService {
     const title = data.title.trim();
 
     if (!title) {
-      throw new BadRequestError('Book title is required.');
+      throw new BadRequestError(BOOK_MESSAGES.TITLE_REQUIRED);
     }
 
     const previewText = data.previewText.trim();
@@ -186,9 +193,7 @@ export class BookService implements IBookService {
     });
 
     if (!baseSlug) {
-      throw new BadRequestError(
-        'The book title must contain characters that can form a slug.',
-      );
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_SLUG_SOURCE);
     }
 
     let slug = baseSlug;
@@ -229,14 +234,12 @@ export class BookService implements IBookService {
         : toPaise(data.salePrice, 'Sale price');
 
     if (salePriceInPaise !== undefined && salePriceInPaise >= priceInPaise) {
-      throw new BadRequestError(
-        'Sale price must be lower than the regular price.',
-      );
+      throw new BadRequestError(BOOK_MESSAGES.SALE_PRICE_MUST_BE_LOWER);
     }
 
     const categoryIds = data.categoryIds.map((categoryId) => {
       if (!Types.ObjectId.isValid(categoryId)) {
-        throw new BadRequestError('One or more category IDs are invalid.');
+        throw new BadRequestError(BOOK_MESSAGES.INVALID_CATEGORY_IDS);
       }
 
       return new Types.ObjectId(categoryId);
@@ -244,20 +247,20 @@ export class BookService implements IBookService {
 
     const authorIds = data.authorIds.map((authorId) => {
       if (!Types.ObjectId.isValid(authorId)) {
-        throw new BadRequestError('One or more author IDs are invalid.');
+        throw new BadRequestError(BOOK_MESSAGES.INVALID_AUTHOR_IDS);
       }
 
       return new Types.ObjectId(authorId);
     });
 
     if (authorIds.length === 0) {
-      throw new BadRequestError('At least one author is required.');
+      throw new BadRequestError(BOOK_MESSAGES.AUTHOR_REQUIRED);
     }
 
     const uniqueAuthorIds = new Set(authorIds.map((id) => id.toString()));
 
     if (uniqueAuthorIds.size !== authorIds.length) {
-      throw new BadRequestError('Duplicate authors are not allowed.');
+      throw new BadRequestError(BOOK_MESSAGES.DUPLICATE_AUTHORS);
     }
 
     const authors = await Promise.all(
@@ -267,9 +270,7 @@ export class BookService implements IBookService {
     );
 
     if (authors.some((author) => !author)) {
-      throw new BadRequestError(
-        'One or more authors are invalid or do not belong to your publisher account.',
-      );
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_PUBLISHER_AUTHORS);
     }
 
     const bookData = {
@@ -300,12 +301,12 @@ export class BookService implements IBookService {
     userId: Types.ObjectId,
     bookId: string,
     data: IUpdateBookDTO,
-  ): Promise<BookDocument> {
+  ): Promise<IUpdateBookResponseDTO> {
     // 1. Find the publisher.
     const publisher = await this._publisherRepository.findByUserId(userId);
 
     if (!publisher) {
-      throw new NotFoundError('Publisher profile not found.');
+      throw new NotFoundError(PUBLISHER_MESSAGES.PROFILE_NOT_FOUND);
     }
 
     if (
@@ -317,7 +318,7 @@ export class BookService implements IBookService {
     }
 
     if (!Types.ObjectId.isValid(bookId)) {
-      throw new BadRequestError('Invalid book ID.');
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_ID);
     }
 
     const bookObjectId = new Types.ObjectId(bookId);
@@ -329,7 +330,7 @@ export class BookService implements IBookService {
     );
 
     if (!book) {
-      throw new NotFoundError('Book not found.');
+      throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
     }
 
     const editableStatuses: BookStatus[] = [
@@ -349,7 +350,7 @@ export class BookService implements IBookService {
       const title = data.title.trim();
 
       if (!title) {
-        throw new BadRequestError('Book title is required.');
+        throw new BadRequestError(BOOK_MESSAGES.TITLE_REQUIRED);
       }
 
       updateData.title = title;
@@ -362,9 +363,7 @@ export class BookService implements IBookService {
         });
 
         if (!baseSlug) {
-          throw new BadRequestError(
-            'The book title must contain characters that can form a slug.',
-          );
+          throw new BadRequestError(BOOK_MESSAGES.INVALID_SLUG_SOURCE);
         }
 
         let slug = baseSlug;
@@ -396,7 +395,7 @@ export class BookService implements IBookService {
     if (data.authorIds !== undefined) {
       const authorIds = data.authorIds.map((authorId) => {
         if (!Types.ObjectId.isValid(authorId)) {
-          throw new BadRequestError('One or more author IDs are invalid.');
+          throw new BadRequestError(BOOK_MESSAGES.INVALID_AUTHOR_IDS);
         }
 
         return new Types.ObjectId(authorId);
@@ -407,7 +406,7 @@ export class BookService implements IBookService {
       );
 
       if (uniqueAuthorIds.size !== authorIds.length) {
-        throw new BadRequestError('Duplicate authors are not allowed.');
+        throw new BadRequestError(BOOK_MESSAGES.DUPLICATE_AUTHORS);
       }
 
       const authors = await Promise.all(
@@ -420,9 +419,7 @@ export class BookService implements IBookService {
       );
 
       if (authors.some((author) => !author)) {
-        throw new BadRequestError(
-          'One or more authors are invalid or do not belong to your publisher account.',
-        );
+        throw new BadRequestError(BOOK_MESSAGES.INVALID_PUBLISHER_AUTHORS);
       }
 
       updateData.authorIds = authorIds;
@@ -431,7 +428,7 @@ export class BookService implements IBookService {
     if (data.categoryIds !== undefined) {
       const categoryIds = data.categoryIds.map((categoryId) => {
         if (!Types.ObjectId.isValid(categoryId)) {
-          throw new BadRequestError('One or more category IDs are invalid.');
+          throw new BadRequestError(BOOK_MESSAGES.INVALID_CATEGORY_IDS);
         }
 
         return new Types.ObjectId(categoryId);
@@ -442,7 +439,7 @@ export class BookService implements IBookService {
       );
 
       if (uniqueCategoryIds.size !== categoryIds.length) {
-        throw new BadRequestError('Duplicate categories are not allowed.');
+        throw new BadRequestError(BOOK_MESSAGES.DUPLICATE_CATEGORIES);
       }
 
       updateData.categoryIds = categoryIds;
@@ -488,9 +485,7 @@ export class BookService implements IBookService {
       effectiveSalePriceInPaise !== undefined &&
       effectiveSalePriceInPaise >= effectivePriceInPaise
     ) {
-      throw new BadRequestError(
-        'Sale price must be lower than the regular price.',
-      );
+      throw new BadRequestError(BOOK_MESSAGES.SALE_PRICE_MUST_BE_LOWER);
     }    
     if (data.price !== undefined) {
       updateData.priceInPaise = effectivePriceInPaise;
@@ -516,10 +511,16 @@ export class BookService implements IBookService {
     );
 
     if (!updatedBook) {
-      throw new NotFoundError('Book not found.');
+      throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
     }
 
-    return updatedBook;
+    return {
+      id: updatedBook._id.toString(),
+      title: updatedBook.title,
+      slug: updatedBook.slug,
+      status: updatedBook.status,
+      updatedAt: updatedBook.updatedAt,
+    };
   }
 
   async generateAssetUploadUrl(
@@ -530,7 +531,7 @@ export class BookService implements IBookService {
     const publisher = await this._publisherRepository.findByUserId(userId);
 
     if (!publisher) {
-      throw new NotFoundError('Publisher profile not found.');
+      throw new NotFoundError(PUBLISHER_MESSAGES.PROFILE_NOT_FOUND);
     }
 
     if (
@@ -542,7 +543,7 @@ export class BookService implements IBookService {
     }
 
     if (!Types.ObjectId.isValid(bookId)) {
-      throw new BadRequestError('Invalid book ID.');
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_ID);
     }
 
     const bookObjectId = new Types.ObjectId(bookId);
@@ -553,7 +554,7 @@ export class BookService implements IBookService {
     );
 
     if (!book) {
-      throw new NotFoundError('Book not found.');
+      throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
     }
 
     const editableStatuses: BookStatus[] = [
@@ -562,9 +563,7 @@ export class BookService implements IBookService {
     ];
 
     if (!editableStatuses.includes(book.status)) {
-      throw new ForbiddenError(
-        'Book assets can only be modified while the book is in draft or rejected status.',
-      );
+      throw new ForbiddenError(BOOK_MESSAGES.ASSET_MODIFICATION_REQUIRES_EDITABLE_STATUS);
     }
 
     const assetConfig = BOOK_ASSET_CONFIG[dto.assetType];
@@ -614,7 +613,7 @@ export class BookService implements IBookService {
     const publisher = await this._publisherRepository.findByUserId(userId);
 
     if (!publisher) {
-      throw new NotFoundError('Publisher profile not found.');
+      throw new NotFoundError(PUBLISHER_MESSAGES.PROFILE_NOT_FOUND);
     }
 
     if (
@@ -626,7 +625,7 @@ export class BookService implements IBookService {
     }
 
     if (!Types.ObjectId.isValid(bookId)) {
-      throw new BadRequestError('Invalid book ID.');
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_ID);
     }
 
     const bookObjectId = new Types.ObjectId(bookId);
@@ -637,7 +636,7 @@ export class BookService implements IBookService {
     );
 
     if (!book) {
-      throw new NotFoundError('Book not found.');
+      throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
     }
 
     const editableStatuses: BookStatus[] = [
@@ -646,9 +645,7 @@ export class BookService implements IBookService {
     ];
 
     if (!editableStatuses.includes(book.status)) {
-      throw new ForbiddenError(
-        'Book assets can only be modified while the book is in draft or rejected status.',
-      );
+      throw new ForbiddenError(BOOK_MESSAGES.ASSET_MODIFICATION_REQUIRES_EDITABLE_STATUS);
     }
 
     const assetConfig = BOOK_ASSET_CONFIG[dto.assetType];
@@ -747,7 +744,7 @@ export class BookService implements IBookService {
     }
 
     if (!updatedBook) {
-      throw new NotFoundError('Book not found.');
+      throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
     }
 
     return {
@@ -812,12 +809,12 @@ export class BookService implements IBookService {
   async submitBook(
     userId: Types.ObjectId,
     bookId: string,
-  ): Promise<BookDocument> {
+  ): Promise<ISubmitBookResponseDTO> {
 
     const publisher = await this._publisherRepository.findByUserId(userId);
 
     if (!publisher) {
-      throw new NotFoundError('Publisher profile not found.');
+      throw new NotFoundError(PUBLISHER_MESSAGES.PROFILE_NOT_FOUND);
     }
 
     if (
@@ -829,7 +826,7 @@ export class BookService implements IBookService {
     }
 
     if (!Types.ObjectId.isValid(bookId)) {
-      throw new BadRequestError('Invalid book ID.');
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_ID);
     }
 
     const book = await this._bookRepository.findByIdAndPublisherId(
@@ -838,7 +835,7 @@ export class BookService implements IBookService {
     );
 
     if (!book) {
-      throw new NotFoundError('Book not found.');
+      throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
     }
 
     const submittableStatuses: BookStatus[] = [
@@ -859,7 +856,7 @@ export class BookService implements IBookService {
     }
 
     if (book.authorIds.length === 0) {
-      throw new BadRequestError('At least one author is required.');
+      throw new BadRequestError(BOOK_MESSAGES.AUTHOR_REQUIRED);
     }
 
     if (book.categoryIds.length === 0) {
@@ -871,7 +868,7 @@ export class BookService implements IBookService {
     );
 
     if (uniqueCategoryIds.size !== book.categoryIds.length) {
-      throw new BadRequestError('Duplicate categories are not allowed.');
+      throw new BadRequestError(BOOK_MESSAGES.DUPLICATE_CATEGORIES);
     }
 
     const activeCategories =
@@ -893,9 +890,7 @@ export class BookService implements IBookService {
     );
 
     if (authors.some((author) => !author)) {
-      throw new BadRequestError(
-        'One or more authors are invalid or do not belong to your publisher account.',
-      );
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_PUBLISHER_AUTHORS);
     }
 
     if (!book.previewText?.trim()) {
@@ -1043,10 +1038,19 @@ export class BookService implements IBookService {
     });
 
     try {
-      return await book.save();
+      const submittedBook = await book.save();
+
+      return {
+        id: submittedBook._id.toString(),
+        title: submittedBook.title,
+        slug: submittedBook.slug,
+        status: submittedBook.status,
+        submittedAt: submittedBook.submittedAt,
+        submissionCount: submittedBook.submissionCount,
+      };
     } catch (error) {
       if (error instanceof mongoose.Error.DocumentNotFoundError) {
-        throw new NotFoundError('Book not found.');
+        throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
       }
       throw error;
     }
@@ -1059,7 +1063,7 @@ export class BookService implements IBookService {
     const publisher = await this._publisherRepository.findByUserId(userId);
 
     if (!publisher) {
-      throw new NotFoundError('Publisher profile not found.');
+      throw new NotFoundError(PUBLISHER_MESSAGES.PROFILE_NOT_FOUND);
     }
 
     const result: IPaginatedBooksResult =
@@ -1104,7 +1108,12 @@ export class BookService implements IBookService {
 
     return {
       books,
-      total: result.total,
+      pagination: {
+        page: options.page,
+        limit: options.limit,
+        total: result.total,
+        totalPages: Math.ceil(result.total / options.limit),
+      },
     };
   }
 
@@ -1116,11 +1125,11 @@ export class BookService implements IBookService {
     const publisher = await this._publisherRepository.findByUserId(userId);
 
     if (!publisher) {
-      throw new NotFoundError('Publisher profile not found.');
+      throw new NotFoundError(PUBLISHER_MESSAGES.PROFILE_NOT_FOUND);
     }
 
     if (!Types.ObjectId.isValid(bookId)) {
-      throw new BadRequestError('Invalid book ID.');
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_ID);
     }
 
     const book = await this._bookRepository.findByIdAndPublisherId(
@@ -1129,7 +1138,7 @@ export class BookService implements IBookService {
     );
 
     if (!book) {
-      throw new NotFoundError('Book not found.');
+      throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
     }
 
     const [

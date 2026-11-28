@@ -1,3 +1,4 @@
+import { AUTHOR_MESSAGES, PUBLISHER_MESSAGES, USER_MESSAGES } from '../../constants/messages';
 import { Types } from 'mongoose';
 import slugify from 'slugify';
 
@@ -25,7 +26,7 @@ export class AuthorService implements IAuthorService {
 
   private async getApprovedPublisher(userId: string) {
     if (!Types.ObjectId.isValid(userId)) {
-      throw new BadRequestError('User ID is not valid');
+      throw new BadRequestError(USER_MESSAGES.INVALID_ID);
     }
 
     const publisher = await this._publisherRepository.findByUserId(
@@ -33,7 +34,7 @@ export class AuthorService implements IAuthorService {
     );
 
     if (!publisher) {
-      throw new NotFoundError('Publisher application not found');
+      throw new NotFoundError(PUBLISHER_MESSAGES.APPLICATION_NOT_FOUND);
     }
 
     if (
@@ -91,7 +92,7 @@ export class AuthorService implements IAuthorService {
     author: Awaited<ReturnType<IAuthorRepository['findById']>>,
   ): IAuthorResponseDTO {
     if (!author) {
-      throw new NotFoundError('Author not found');
+      throw new NotFoundError(AUTHOR_MESSAGES.NOT_FOUND);
     }
 
     return {
@@ -179,7 +180,7 @@ export class AuthorService implements IAuthorService {
       );
 
     if (!existingAuthor) {
-      throw new NotFoundError('Author not found');
+      throw new NotFoundError(AUTHOR_MESSAGES.NOT_FOUND);
     }
 
     const updateData: IUpdateAuthorDTO & { slug?: string } = {
@@ -204,7 +205,7 @@ export class AuthorService implements IAuthorService {
     );
 
     if (!updatedAuthor) {
-      throw new NotFoundError('Author not found');
+      throw new NotFoundError(AUTHOR_MESSAGES.NOT_FOUND);
     }
 
     return this.toAuthorResponse(updatedAuthor);

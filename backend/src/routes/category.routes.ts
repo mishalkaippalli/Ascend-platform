@@ -1,3 +1,4 @@
+import { ROUTES } from '../constants/routes';
 
 import { Router } from 'express';
 
@@ -8,7 +9,7 @@ import {
 const router = Router();
 
 router.get(
-  '/',
+  ROUTES.CATEGORIES.ROOT,
   categoryController.getActiveCategories.bind(categoryController),
 );
 

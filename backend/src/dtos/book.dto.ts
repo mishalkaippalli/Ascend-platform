@@ -34,3 +34,12 @@ export interface ICreateBookResponseDTO {
   slug: string;
   status: BookStatus;
 }
+
+export interface IUpdateBookResponseDTO extends ICreateBookResponseDTO {
+  updatedAt: Date;
+}
+
+export interface ISubmitBookResponseDTO extends ICreateBookResponseDTO {
+  submittedAt: Date | undefined;
+  submissionCount: number;
+}

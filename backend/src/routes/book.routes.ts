@@ -1,3 +1,4 @@
+import { ROUTES } from '../constants/routes';
 import { Router } from 'express';
 
 import {
@@ -17,7 +18,7 @@ import {
 const router = Router();
 
 router.post(
-  '/create',
+  ROUTES.BOOKS.CREATE,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   validate(createBookSchema),
@@ -25,7 +26,7 @@ router.post(
 );
 
 router.patch(
-  '/:bookId',
+  ROUTES.BOOKS.BY_ID,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   validate(updateBookSchema),
@@ -33,14 +34,14 @@ router.patch(
 );
 
 router.delete(
-  '/:bookId',
+  ROUTES.BOOKS.BY_ID,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   bookController.deleteBook.bind(bookController),
 );
 
 router.post(
-  '/:bookId/assets/upload-url',
+  ROUTES.BOOKS.ASSET_UPLOAD_URL,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   validate(generateBookAssetUploadUrlSchema),
@@ -48,7 +49,7 @@ router.post(
 );
 
 router.post(
-  '/:bookId/assets/complete',
+  ROUTES.BOOKS.ASSET_COMPLETE,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   validate(completeBookAssetUploadSchema),
@@ -56,7 +57,7 @@ router.post(
 );
 
 router.post(
-  '/:bookId/submit',
+  ROUTES.BOOKS.SUBMIT,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   bookController.submitBook.bind(bookController),

@@ -27,16 +27,16 @@ app.use(express.json({ limit: '5mb' }));
 app.use(cookieParser());
 
 // Public and resource routes
-app.use('/api/auth', authRoutes);
+app.use(ROUTES.AUTH.BASE, authRoutes);
 app.use(ROUTES.BOOKS.BASE, bookRoutes);
 app.use(ROUTES.BOOKS.BASE, bookChapterRoutes);
-app.use('/api/categories', categoryRoutes);
-app.use('/api/users', userRoutes);
-app.use('/api/publishers', publisherRoutes);
-app.use('/api/publishers/authors', authorRoutes);
+app.use(ROUTES.CATEGORIES.BASE, categoryRoutes);
+app.use(ROUTES.USERS.BASE, userRoutes);
+app.use(ROUTES.PUBLISHERS.BASE, publisherRoutes);
+app.use(ROUTES.AUTHORS.BASE, authorRoutes);
 
 // Admin routes
-app.use('/api/admin', adminRoutes);
+app.use(ROUTES.ADMIN.BASE, adminRoutes);
 
 // Error handling middleware (must be last)
 app.use(errorMiddleware);

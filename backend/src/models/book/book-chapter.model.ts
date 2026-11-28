@@ -1,3 +1,4 @@
+import { BOOK_CHAPTER_MESSAGES } from '../../constants/messages';
 import { HydratedDocument, Schema, model, Types } from 'mongoose';
 
 interface IChapterMediaAsset {
@@ -90,7 +91,7 @@ const bookChapterSchema = new Schema<IBookChapter>(
       validate: {
         validator: (value: number) =>
           Number.isInteger(value) && value > 0,
-        message: 'Chapter number must be a positive integer.',
+        message: BOOK_CHAPTER_MESSAGES.NUMBER_MUST_BE_POSITIVE_INTEGER,
       },
     },
     title: {

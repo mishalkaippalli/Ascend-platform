@@ -1,3 +1,4 @@
+import { ROUTES } from '../constants/routes';
 import { Router } from 'express';
 
 import {
@@ -20,7 +21,7 @@ const router = Router();
 
 // Create a chapter belonging to a publisher's book.
 router.post(
-  '/:bookId/chapters',
+  ROUTES.BOOKS.CHAPTERS,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   validate(createBookChapterSchema),
@@ -29,7 +30,7 @@ router.post(
 
 // Update an existing chapter.
 router.patch(
-  '/:bookId/chapters/:chapterNumber',
+  ROUTES.BOOKS.CHAPTER_BY_NUMBER,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   validate(updateBookChapterSchema),
@@ -38,7 +39,7 @@ router.patch(
 
 // Delete an existing chapter.
 router.delete(
-  '/:bookId/chapters/:chapterNumber',
+  ROUTES.BOOKS.CHAPTER_BY_NUMBER,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   bookChapterController.deleteChapter.bind(bookChapterController),
@@ -46,7 +47,7 @@ router.delete(
 
 // Retrieve all chapters belonging to the publisher's book.
 router.get(
-  '/:bookId/chapters',
+  ROUTES.BOOKS.CHAPTERS,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   bookChapterController.getChaptersByBookId.bind(
@@ -56,7 +57,7 @@ router.get(
 
 // Retrieve one chapter belonging to the publisher's book.
 router.get(
-  '/:bookId/chapters/:chapterNumber',
+  ROUTES.BOOKS.CHAPTER_BY_NUMBER,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   bookChapterController.getChapterByNumber.bind(
@@ -66,7 +67,7 @@ router.get(
 
 // Generate a presigned URL for chapter media upload.
 router.post(
-  '/:bookId/chapters/:chapterNumber/media/upload-url',
+  ROUTES.BOOKS.CHAPTER_MEDIA_UPLOAD_URL,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   validate(generateChapterMediaUploadUrlSchema),
@@ -77,7 +78,7 @@ router.post(
 
 // Verify the uploaded media and save its metadata.
 router.post(
-  '/:bookId/chapters/:chapterNumber/media/complete',
+  ROUTES.BOOKS.CHAPTER_MEDIA_COMPLETE,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   validate(completeChapterMediaUploadSchema),

@@ -1,3 +1,4 @@
+import { ROUTES } from '../constants/routes';
 import { Router } from 'express';
 
 import {
@@ -18,7 +19,7 @@ const router = Router();
 //ADMIN PUBLISHERS
 // Retrieve all publishers 
 router.get(
-  '/publishers',
+  ROUTES.ADMIN.PUBLISHERS,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.ADMIN),
   publisherController.getAllPublishers.bind(publisherController),
@@ -26,7 +27,7 @@ router.get(
 
 // Retrieve pending publishers
 router.get(
-  '/publishers/pending',
+  ROUTES.ADMIN.PENDING_PUBLISHERS,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.ADMIN),
   publisherController.findPending.bind(publisherController),
@@ -34,7 +35,7 @@ router.get(
 
 // Approve a publisher 
 router.patch(
-  '/publishers/:publisherId/approve',
+  ROUTES.ADMIN.APPROVE_PUBLISHER,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.ADMIN),
   publisherController.approvePublisher.bind(publisherController),
@@ -42,7 +43,7 @@ router.patch(
 
 // Reject a publisher 
 router.patch(
-  '/publishers/:publisherId/reject',
+  ROUTES.ADMIN.REJECT_PUBLISHER,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.ADMIN),
   publisherController.rejectPublisher.bind(publisherController),
@@ -51,7 +52,7 @@ router.patch(
 
 //ADMIN CATEGORIES
 router.post(
-  '/categories',
+  ROUTES.ADMIN.CATEGORIES,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.ADMIN),
   validate(createCategorySchema),
@@ -59,7 +60,7 @@ router.post(
 );
 
 router.patch(
-  '/categories/:categoryId',
+  ROUTES.ADMIN.CATEGORY_BY_ID,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.ADMIN),
   validate(updateCategorySchema),
@@ -68,7 +69,7 @@ router.patch(
 
 // Admin can activate or deactivate a category.
 router.patch(
-  '/categories/:categoryId/status',
+  ROUTES.ADMIN.CATEGORY_STATUS,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.ADMIN),
   validate(updateCategoryStatusSchema),
@@ -77,7 +78,7 @@ router.patch(
 
 // Admin can view all categories, including inactive ones.
 router.get(
-  '/categories',
+  ROUTES.ADMIN.CATEGORIES,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.ADMIN),
   categoryController.getAllCategories.bind(categoryController),
