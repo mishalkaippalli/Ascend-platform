@@ -1,7 +1,7 @@
 import slugify from 'slugify';
 import { Types } from 'mongoose';
 
-import type { ICreateBookDTO } from '../../dtos/book.dto';
+import type { ICreateBookDTO, ICreateBookResponseDTO } from '../../dtos/book.dto';
 import type { IBookRepository } from '../../interfaces/repository/IBookRepository';
 import type { IPublisherRepository } from '../../interfaces/repository/IPublisherRepository';
 import type { IBookService } from '../../interfaces/service/book/IBookService';
@@ -13,8 +13,6 @@ import { BadRequestError } from '../../errors/bad-request.error';
 import { ForbiddenError } from '../../errors/forbidden.error';
 import { NotFoundError } from '../../errors/not-found.error';
 
-import type { BookDocument } from '../../models/book/book.model';
-
 export class BookService implements IBookService {
   constructor(
     private readonly _bookRepository: IBookRepository,
@@ -24,7 +22,7 @@ export class BookService implements IBookService {
   async createBook(
     userId: Types.ObjectId,
     data: ICreateBookDTO,
-  ): Promise<BookDocument> {
+  ): Promise<ICreateBookResponseDTO> {
    
     const publisher = await this._publisherRepository.findByUserId(userId);
 
@@ -122,7 +120,7 @@ export class BookService implements IBookService {
       );
     }
 
-    return this._bookRepository.create({
+    const book = await this._bookRepository.create({
       publisherId: publisher._id,
       title,
       slug,
@@ -137,5 +135,12 @@ export class BookService implements IBookService {
         : {}),
       status: BookStatus.DRAFT,
     });
+
+    return {
+      id: book._id.toString(),
+      title: book.title,
+      slug: book.slug,
+      status: book.status,
+    };
   }
 }

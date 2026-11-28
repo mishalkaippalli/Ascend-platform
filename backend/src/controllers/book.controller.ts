@@ -28,12 +28,7 @@ export class BookController {
       res,
       HttpStatusCode.CREATED,
       'Book draft created successfully.',
-      {
-        id: book._id.toString(),
-        title: book.title,
-        slug: book.slug,
-        status: book.status,
-      },
+      book,
     );
   }
 }

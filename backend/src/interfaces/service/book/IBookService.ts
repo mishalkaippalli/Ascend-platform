@@ -1,11 +1,13 @@
 import type { Types } from 'mongoose';
 
-import type { ICreateBookDTO } from '../../../dtos/book.dto';
-import type { BookDocument } from '../../../models/book/book.model';
+import type {
+  ICreateBookDTO,
+  ICreateBookResponseDTO,
+} from '../../../dtos/book.dto';
 
 export interface IBookService {
   createBook(
     userId: Types.ObjectId,
     data: ICreateBookDTO,
-  ): Promise<BookDocument>;
+  ): Promise<ICreateBookResponseDTO>;
 }

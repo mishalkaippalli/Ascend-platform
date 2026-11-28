@@ -1,3 +1,5 @@
+import type { BookStatus } from '../types/book.types';
+
 export interface ICreateBookDTO {
   title: string;
   description: string;
@@ -11,4 +13,11 @@ export interface ICreateBookDTO {
   language: string;
 
   previewText?: string;
+}
+
+export interface ICreateBookResponseDTO {
+  id: string;
+  title: string;
+  slug: string;
+  status: BookStatus;
 }
