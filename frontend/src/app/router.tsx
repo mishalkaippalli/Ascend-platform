@@ -18,6 +18,8 @@ import AdminPublishersPage from '../pages/admin/AdminPublishersPage'
 import PublisherProfilePage from '../pages/publisher/PublisherProfilePage'
 import AdminCategoriesPage from '../pages/admin/AdminCategoriesPage'
 import PublisherCreateBookPage from '../pages/publisher/PublisherCreateBookPage'
+import PublisherMyBooksPage from '../pages/publisher/PublisherMyBooksPage'
+import PublisherBookDetailsPage from '../pages/publisher/PublisherBookDetailsPage'
 
 const router = createBrowserRouter([
   {
@@ -85,6 +87,14 @@ const router = createBrowserRouter([
           {
             path: '/publisher/books/new',
             element: <PublisherCreateBookPage />,
+          },
+          {
+            path: '/publisher/books',
+            element: <PublisherMyBooksPage />,
+          },
+          {
+            path: '/publisher/books/:bookId',
+            element: <PublisherBookDetailsPage />,
           },
         ],
       },

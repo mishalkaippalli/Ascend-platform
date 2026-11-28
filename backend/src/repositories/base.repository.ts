@@ -30,7 +30,7 @@ export abstract class BaseRepository<
   ): Promise<HydratedDocument<TEntity> | null> {
     return this._model
       .findByIdAndUpdate(id, data, {
-        new: true,
+        returnDocument: 'after',
         runValidators: true,
       })
       .exec();

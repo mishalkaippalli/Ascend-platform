@@ -1,8 +1,7 @@
-
 export interface CreateBookDTO {
   title: string
   description: string
-  authors: string[]
+  authorIds: string[]
   categoryIds: string[]
   price: number
   salePrice?: number
@@ -19,5 +18,43 @@ export interface CreateBookResponse {
     title: string
     slug: string
     status: 'draft'
+  }
+}
+
+// The API returns these fields after updating an existing draft.
+export interface UpdateBookResponse {
+  success: boolean
+  message: string
+  data: {
+    id: string
+    title: string
+    slug: string
+    status: 'draft' | 'rejected'
+    updatedAt: string
+  }
+}
+
+
+// Returned after the publisher submits a draft for admin verification.
+export interface SubmitBookResponse {
+  success: boolean
+  message: string
+  data: {
+    id: string
+    title: string
+    slug: string
+    status: 'pending_review'
+    submittedAt: string
+    submissionCount: number
+  }
+}
+
+export interface DeleteBookResponse {
+  success: boolean
+  message: string
+  data: {
+    bookId: string
+    deletedChapterCount: number
+    mediaCleanup: 'scheduled' | 'not_required'
   }
 }

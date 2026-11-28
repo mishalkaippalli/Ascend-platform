@@ -11,6 +11,7 @@ import bookRoutes from './routes/book.routes';
 import categoryRoutes from './routes/category.routes';
 import { errorMiddleware } from './middlewares/error.middleware';
 import adminRoutes from './routes/admin.routes'
+import authorRoutes from './routes/author.routes';
 
 const app = express();
 
@@ -22,7 +23,7 @@ app.use(
   }),
 );
 
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
 app.use(cookieParser());
 
 // Public and resource routes
@@ -32,6 +33,7 @@ app.use(ROUTES.BOOKS.BASE, bookChapterRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/publishers', publisherRoutes);
+app.use('/api/publishers/authors', authorRoutes);
 
 // Admin routes
 app.use('/api/admin', adminRoutes);

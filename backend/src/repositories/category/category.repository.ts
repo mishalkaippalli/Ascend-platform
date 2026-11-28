@@ -1,5 +1,6 @@
 import { ICategoryRepository } from '../../interfaces/repository/ICategoryRepository';
 import { BaseRepository } from '../base.repository';
+import { Types } from 'mongoose';
 
 import {
   Category,
@@ -25,5 +26,13 @@ export class CategoryRepository
   
   async findByName(name: string): Promise<CategoryDocument | null> {
   return Category.findOne({ name }).exec();
+  }
+  async findActiveByIds(
+    categoryIds: Types.ObjectId[],
+  ): Promise<CategoryDocument[]> {
+    return Category.find({
+      _id: { $in: categoryIds },
+      isActive: true,
+    }).exec();
   }
 }

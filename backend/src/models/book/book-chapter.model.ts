@@ -1,9 +1,9 @@
-
 import { HydratedDocument, Schema, model, Types } from 'mongoose';
 
 interface IChapterMediaAsset {
-  publicId: string;
-  url: string;
+  key: string;
+  contentType: string;
+  contentLength: number;
   durationSeconds: number;
 }
 
@@ -23,24 +23,35 @@ export interface IBookChapter {
   updatedAt: Date;
 }
 
-
-
 const chapterMediaAssetSchema = new Schema<IChapterMediaAsset>(
   {
-    publicId: {
+    key: {
       type: String,
       required: true,
       trim: true,
     },
-    url: {
+
+    contentType: {
       type: String,
       required: true,
       trim: true,
     },
+
+    contentLength: {
+      type: Number,
+      required: true,
+      min: 1,
+      validate: {
+        validator: (value: number) =>
+          Number.isInteger(value) && value > 0,
+        message: 'Media content length must be a positive integer.',
+      },
+    },
+
     durationSeconds: {
       type: Number,
       required: true,
-      min: 0,
+      min: 1,
       validate: {
         validator: (value: number) =>
           Number.isInteger(value) && value > 0,

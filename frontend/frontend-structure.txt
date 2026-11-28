@@ -1,0 +1,91 @@
+﻿frontend
+├── public
+│   ├── ascend-logo.png
+│   ├── favicon.svg
+│   └── icons.svg
+├── src
+│   ├── app
+│   │   ├── App.tsx
+│   │   └── router.tsx
+│   ├── components
+│   │   ├── admin
+│   │   │   ├── AdminFooter.tsx
+│   │   │   └── AdminHeader.tsx
+│   │   ├── publisher
+│   │   │   ├── PublisherFooter.tsx
+│   │   │   └── PublisherHeader.tsx
+│   │   └── user
+│   │       ├── UserFooter.tsx
+│   │       └── UserHeader.tsx
+│   ├── context
+│   │   ├── AuthContext.tsx
+│   │   ├── theme-context.ts
+│   │   └── themeContext.tsx
+│   ├── hooks
+│   │   ├── useAuth.ts
+│   │   └── useTheme.ts
+│   ├── layouts
+│   │   ├── AdminLayout.tsx
+│   │   ├── PublisherLayout.tsx
+│   │   └── UserLayout.tsx
+│   ├── pages
+│   │   ├── admin
+│   │   │   ├── AdminCategoriesPage.tsx
+│   │   │   ├── AdminDashboardPage.tsx
+│   │   │   └── AdminPublishersPage.tsx
+│   │   ├── auth
+│   │   │   ├── ForgotPasswordPage.tsx
+│   │   │   ├── LoginPage.tsx
+│   │   │   ├── ResetPasswordPage.tsx
+│   │   │   ├── SignupPage.tsx
+│   │   │   ├── VerifyOtpPage.tsx
+│   │   │   └── VerifyResetOtpPage.tsx
+│   │   ├── publisher
+│   │   │   ├── PublisherCreateBookPage.tsx
+│   │   │   ├── PublisherDashboardPage.tsx
+│   │   │   ├── PublisherProfilePage.tsx
+│   │   │   └── PublisherSignupPage.tsx
+│   │   ├── user
+│   │   │   └── ExplorePage.tsx
+│   │   └── HomePage.tsx
+│   ├── routes
+│   │   └── ProtectedRoute.tsx
+│   ├── schemas
+│   │   └── authSchema.ts
+│   ├── services
+│   │   ├── admin
+│   │   │   ├── categoryService.ts
+│   │   │   └── publisherService.ts
+│   │   ├── api
+│   │   │   ├── axios.ts
+│   │   │   └── tokenHolder.ts
+│   │   ├── auth
+│   │   │   └── authService.ts
+│   │   ├── publisher
+│   │   │   ├── authorService.ts
+│   │   │   ├── bookService.ts
+│   │   │   └── publisherService.ts
+│   │   └── user
+│   │       └── userService.ts
+│   ├── types
+│   │   ├── auth.ts
+│   │   ├── author.ts
+│   │   ├── book.ts
+│   │   ├── category.ts
+│   │   ├── publisher.ts
+│   │   ├── publisherProfile.ts
+│   │   └── publisherVerification.ts
+│   ├── index.css
+│   └── main.tsx
+├── .env
+├── .env.example
+├── .gitignore
+├── eslint.config.js
+├── index.html
+├── package.json
+├── package-lock.json
+├── README.md
+├── tsconfig.app.json
+├── tsconfig.json
+├── tsconfig.node.json
+└── vite.config.ts
