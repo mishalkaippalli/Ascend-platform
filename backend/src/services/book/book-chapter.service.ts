@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 
 import { randomUUID } from 'node:crypto';
 
@@ -6,7 +6,10 @@ import { IBookChapterRepository } from '../../interfaces/repository/IBookChapter
 import { IBookRepository } from '../../interfaces/repository/IBookRepository';
 import { IPublisherRepository } from '../../interfaces/repository/IPublisherRepository';
 
-import { IBookChapterService } from '../../interfaces/service/book/IBookChapterService';
+import type {
+  IBookChapterService,
+  IDeleteChapterResult,
+} from '../../interfaces/service/book/IBookChapterService';
 
 import type { BookChapterDocument } from '../../models/book/book-chapter.model';
 import type { BookDocument } from '../../models/book/book.model';
@@ -18,6 +21,13 @@ import { BadRequestError } from '../../errors/bad-request.error';
 import { ForbiddenError } from '../../errors/forbidden.error';
 import { NotFoundError } from '../../errors/not-found.error';
 
+import type {
+  IStorageCleanupTaskRepository,
+  ICreateStorageCleanupTask,
+} from '../../interfaces/repository/storage/IStorageCleanupTaskRepository';
+
+import { StorageCleanupReason } from '../../types/storage.types';
+
 import type { IStorageService } from '../../interfaces/service/storage/IStorageService';
 
 import type {
@@ -28,7 +38,11 @@ import type {
   BookChapterOverviewDTO,
   ICreateBookChapterDTO,
   IUpdateBookChapterDTO,
+  IBookChapterDetailsDTO
 } from '../../dtos/book-chapter.dto';
+
+const UPLOAD_URL_EXPIRES_IN = 300;
+const CHAPTER_MEDIA_DOWNLOAD_URL_EXPIRES_IN = 60 * 60;
 
 const CHAPTER_MEDIA_CONFIG = {
   audio: {
@@ -44,13 +58,12 @@ const CHAPTER_MEDIA_CONFIG = {
   { contentType: string; extension: string }
 >;
 
-const UPLOAD_URL_EXPIRES_IN = 300;
-
 export class BookChapterService implements IBookChapterService {
   constructor(
     private readonly _bookChapterRepository: IBookChapterRepository,
     private readonly _bookRepository: IBookRepository,
     private readonly _publisherRepository: IPublisherRepository,
+    private readonly _storageCleanupTaskRepository: IStorageCleanupTaskRepository,
     private readonly _storageService: IStorageService,
   ) {}
 
@@ -111,6 +124,29 @@ export class BookChapterService implements IBookChapterService {
     book.aiChatbot.indexingStatus = ChatbotIndexingStatus.PENDING;
 
     await book.save();
+  }
+
+  // Retrieves a book only when it belongs to the requesting publisher.
+  private async getPublisherOwnedBook(
+    userId: Types.ObjectId,
+    bookId: Types.ObjectId,
+  ): Promise<BookDocument> {
+    const publisher = await this._publisherRepository.findByUserId(userId);
+
+    if (!publisher) {
+      throw new NotFoundError('Publisher profile not found.');
+    }
+
+    const book = await this._bookRepository.findByIdAndPublisherId(
+      bookId,
+      publisher._id,
+    );
+
+    if (!book) {
+      throw new NotFoundError('Book not found.');
+    }
+
+    return book;
   }
 
   async createChapter(
@@ -200,11 +236,165 @@ export class BookChapterService implements IBookChapterService {
     return updatedChapter;
   }
 
+  async deleteChapter(
+    userId: Types.ObjectId,
+    bookId: Types.ObjectId,
+    chapterNumber: number,
+  ): Promise<IDeleteChapterResult> {
+    // 1. Verify publisher profile and approval.
+    const publisher = await this._publisherRepository.findByUserId(userId);
+
+    if (!publisher) {
+      throw new NotFoundError('Publisher profile not found.');
+    }
+
+    if (
+      publisher.verification.status !==
+      PublisherVerificationStatus.APPROVED
+    ) {
+      throw new ForbiddenError(
+        'Your publisher account must be approved before managing chapters.',
+      );
+    }
+
+    const session = await mongoose.startSession();
+
+    try {
+      // 2. Execute all MongoDB operations in one transaction.
+      const result = await session.withTransaction(
+        async (): Promise<IDeleteChapterResult> => {
+          // Find the publisher-owned book inside the transaction.
+          const book = await this._bookRepository.findByIdAndPublisherId(
+            bookId,
+            publisher._id,
+            session,
+          );
+
+          if (!book) {
+            throw new NotFoundError('Book not found.');
+          }
+
+          // Only draft and rejected books can be modified.
+          const editableStatuses: BookStatus[] = [
+            BookStatus.DRAFT,
+            BookStatus.REJECTED,
+          ];
+
+          if (!editableStatuses.includes(book.status)) {
+            throw new ForbiddenError(
+              'Chapters can only be deleted while the book is in draft or rejected status.',
+            );
+          }
+
+          // Find the chapter inside the transaction.
+          const chapter =
+            await this._bookChapterRepository.findByBookIdAndChapterNumber(
+              book._id,
+              chapterNumber,
+              session,
+            );
+
+          if (!chapter) {
+            throw new NotFoundError('Chapter not found.');
+          }
+
+          // Collect audio and video S3 keys.
+          const mediaKeys = [
+            chapter.media?.audio?.key,
+            chapter.media?.video?.key,
+          ].filter(
+            (key): key is string =>
+              typeof key === 'string' && key.length > 0,
+          );
+
+          // Remove duplicate keys, if any.
+          const uniqueMediaKeys = [...new Set(mediaKeys)];
+
+          // Ensure the stored keys belong to this book and chapter.
+          const expectedPrefix =
+            `publishers/${publisher._id.toString()}` +
+            `/books/${book._id.toString()}` +
+            `/private/chapters/${chapterNumber}/`;
+
+          if (
+            uniqueMediaKeys.some(
+              (key) => !key.startsWith(expectedPrefix),
+            )
+          ) {
+            throw new BadRequestError(
+              'Chapter contains an invalid media storage key.',
+            );
+          }
+
+          // Create one cleanup task for each S3 object.
+          const cleanupTasks: ICreateStorageCleanupTask[] =
+            uniqueMediaKeys.map((key) => ({
+              bookId: book._id,
+              chapterNumber,
+              key,
+              reason: StorageCleanupReason.CHAPTER_DELETED,
+            }));
+
+          if (cleanupTasks.length > 0) {
+            await this._storageCleanupTaskRepository.createMany(
+              cleanupTasks,
+              session,
+            );
+          }
+
+          // Delete the chapter document.
+          const deletedChapter =
+            await this._bookChapterRepository.deleteByBookIdAndChapterNumber(
+              book._id,
+              chapterNumber,
+              session,
+            );
+
+          if (!deletedChapter) {
+            throw new NotFoundError('Chapter not found.');
+          }
+
+          // Update chapter count and chatbot metadata atomically.
+          const updatedBook =
+            await this._bookRepository.decrementChapterCountAndInvalidateChatbot(
+              book._id,
+              publisher._id,
+              session,
+            );
+
+          if (!updatedBook) {
+            throw new BadRequestError(
+              'Unable to update the book chapter count. Please try again.',
+            );
+          }
+
+          // Return the deletion result after successful transaction.
+          return {
+            bookId: updatedBook._id.toString(),
+            chapterNumber: deletedChapter.chapterNumber,
+            totalChapters: updatedBook.totalChapters,
+            mediaCleanup:
+              cleanupTasks.length > 0 ? 'scheduled' : 'not_required',
+          };
+        },
+      );
+
+      return result;
+    } finally {
+      await session.endSession();
+    }
+  }
+
   // Retrieves the chapter overview for a book.
   async getChaptersByBookId(
+    userId: Types.ObjectId,
     bookId: Types.ObjectId,
   ): Promise<BookChapterOverviewDTO[]> {
-    const chapters = await this._bookChapterRepository.findByBookId(bookId);
+    const book = await this.getPublisherOwnedBook(userId, bookId);
+
+    const chapters = await this._bookChapterRepository.findByBookId(
+      book._id,
+    );
 
     return chapters.map((chapter) => ({
       id: chapter._id.toString(),
@@ -216,14 +406,18 @@ export class BookChapterService implements IBookChapterService {
     }));
   }
 
-  // Retrieves the complete content of a specific chapter.
+  // Retrieves chapter content and temporary media URLs
+  // after verifying that the publisher owns the book.
   async getChapterByNumber(
+    userId: Types.ObjectId,
     bookId: Types.ObjectId,
     chapterNumber: number,
-  ): Promise<BookChapterDocument> {
+  ): Promise<IBookChapterDetailsDTO> {
+    const book = await this.getPublisherOwnedBook(userId, bookId);
+
     const chapter =
       await this._bookChapterRepository.findByBookIdAndChapterNumber(
-        bookId,
+        book._id,
         chapterNumber,
       );
 
@@ -231,7 +425,59 @@ export class BookChapterService implements IBookChapterService {
       throw new NotFoundError('Chapter not found.');
     }
 
-    return chapter;
+    const audio = chapter.media?.audio;
+    const video = chapter.media?.video;
+
+    // Generate download URLs only for media that exists.
+    const [audioUrl, videoUrl] = await Promise.all([
+      audio
+        ? this._storageService.generateDownloadUrl(
+            audio.key,
+            CHAPTER_MEDIA_DOWNLOAD_URL_EXPIRES_IN,
+          )
+        : Promise.resolve(null),
+
+      video
+        ? this._storageService.generateDownloadUrl(
+            video.key,
+            CHAPTER_MEDIA_DOWNLOAD_URL_EXPIRES_IN,
+          )
+        : Promise.resolve(null),
+    ]);
+
+    return {
+      id: chapter._id.toString(),
+      bookId: chapter.bookId.toString(),
+      chapterNumber: chapter.chapterNumber,
+      title: chapter.title,
+
+      ...(chapter.summary !== undefined
+        ? { summary: chapter.summary }
+        : {}),
+
+      readingContent: chapter.readingContent,
+
+      media: {
+        audio:
+          audio && audioUrl
+            ? {
+                url: audioUrl,
+                durationSeconds: audio.durationSeconds,
+              }
+            : null,
+
+        video:
+          video && videoUrl
+            ? {
+                url: videoUrl,
+                durationSeconds: video.durationSeconds,
+              }
+            : null,
+      },
+
+      createdAt: chapter.createdAt,
+      updatedAt: chapter.updatedAt,
+    };
   }
 
   async generateChapterMediaUploadUrl(

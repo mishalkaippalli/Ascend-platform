@@ -1,16 +1,23 @@
 import {
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
   HeadObjectCommand,
   PutObjectCommand,
   S3Client,
+  GetObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
-import { IStorageService } from '../../interfaces/service/storage/IStorageService.js';
+import type {
+  IStorageService,
+  IStorageDeleteResult,
+} from '../../interfaces/service/storage/IStorageService';
 
 export class S3StorageService implements IStorageService {
   constructor(
     private readonly _s3Client: S3Client,
     private readonly _bucketName: string,
+    private readonly _publicAssetBaseUrl: string,
   ) {}
 
   async generateUploadUrl(
@@ -26,6 +33,20 @@ export class S3StorageService implements IStorageService {
 
     // Generate a temporary URL that allows uploading this object to S3.
     return getSignedUrl(this._s3Client, command, { expiresIn });
+  }
+
+  async generateDownloadUrl(
+    key: string,
+    expiresInSeconds: number,
+  ): Promise<string> {
+    const command = new GetObjectCommand({
+      Bucket: this._bucketName,
+      Key: key,
+    });
+
+    return getSignedUrl(this._s3Client, command, {
+      expiresIn: expiresInSeconds,
+    });
   }
 
   async getObjectMetadata(
@@ -61,5 +82,80 @@ export class S3StorageService implements IStorageService {
 
       throw error;
     }
+  }
+
+  getPublicAssetUrl(key: string): string {
+    if (!key.includes('/public/')) {
+      throw new Error(
+        'Cannot generate a public URL for a private storage object.',
+      );
+    }
+
+    const encodedKey = key
+      .split('/')
+      .map((segment) => encodeURIComponent(segment))
+      .join('/');
+
+    const baseUrl = this._publicAssetBaseUrl.replace(/\/+$/, '');
+
+    return `${baseUrl}/${encodedKey}`;
+  }
+
+  async deleteObject(key: string): Promise<void> {
+      const command = new DeleteObjectCommand({
+        Bucket: this._bucketName,
+        Key: key,
+      });
+
+      await this._s3Client.send(command);
+    }
+
+  async deleteObjects(
+    keys: readonly string[],
+  ): Promise<IStorageDeleteResult> {
+    const uniqueKeys = [...new Set(keys)];
+
+    if (uniqueKeys.length === 0) {
+      return {
+        deletedKeys: [],
+        errors: [],
+      };
+    }
+
+    if (uniqueKeys.length > 1000) {
+      throw new RangeError(
+        'S3 bulk deletion cannot contain more than 1,000 objects.',
+      );
+    }
+
+    const response = await this._s3Client.send(
+      new DeleteObjectsCommand({
+        Bucket: this._bucketName,
+        Delete: {
+          Objects: uniqueKeys.map((key) => ({
+            Key: key,
+          })),
+          Quiet: false,
+        },
+      }),
+    );
+
+    return {
+      deletedKeys: (response.Deleted ?? []).flatMap((item) =>
+        item.Key ? [item.Key] : [],
+      ),
+
+      errors: (response.Errors ?? []).flatMap((item) =>
+        item.Key
+          ? [
+              {
+                key: item.Key,
+                code: item.Code ?? 'UnknownError',
+                message: item.Message ?? 'S3 deletion failed.',
+              },
+            ]
+          : [],
+      ),
+    };
   }
 }

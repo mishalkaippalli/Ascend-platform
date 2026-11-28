@@ -35,3 +35,23 @@ export interface ICompleteChapterMediaUploadDTO {
   key: string;
   durationSeconds: number;
 }
+
+export interface IChapterMediaDownloadDTO {
+  url: string;
+  durationSeconds: number;
+}
+
+export interface IBookChapterDetailsDTO {
+  id: string;
+  bookId: string;
+  chapterNumber: number;
+  title: string;
+  summary?: string;
+  readingContent: string;
+  media: {
+    audio: IChapterMediaDownloadDTO | null;
+    video: IChapterMediaDownloadDTO | null;
+  };
+  createdAt: Date;
+  updatedAt: Date;
+}

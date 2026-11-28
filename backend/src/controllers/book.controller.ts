@@ -13,6 +13,8 @@ import type {
   ICompleteBookAssetUploadDTO,
 } from '../dtos/book-asset.dto.js';
 
+import type { IGetPublisherBooksQueryDTO } from '../dtos/publisher-book.dto';
+
 //mapping has top be done in service layer
 export class BookController {
   constructor(private readonly _bookService: IBookService) {}
@@ -154,6 +156,67 @@ export class BookController {
         submittedAt: submittedBook.submittedAt,
         submissionCount: submittedBook.submissionCount,
       },
+    );
+  }
+
+  async getPublisherBooks(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      throw new UnauthorizedError('Authentication required');
+    }
+
+    const userId = new Types.ObjectId(req.user.id);
+
+    const options = res.locals
+      .validatedQuery as IGetPublisherBooksQueryDTO;
+
+    const result = await this._bookService.getPublisherBooks(
+      userId,
+      options,
+    );
+
+    const totalPages = Math.ceil(result.total / options.limit);
+
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Publisher books retrieved successfully.',
+      {
+        books: result.books,
+        pagination: {
+          page: options.page,
+          limit: options.limit,
+          total: result.total,
+          totalPages,
+        },
+      },
+    );
+  }
+
+  async getPublisherBookDetails(
+    req: Request,
+    res: Response,
+  ): Promise<void> {
+    if (!req.user) {
+      throw new UnauthorizedError('Authentication required');
+    }
+
+    const userId = new Types.ObjectId(req.user.id);
+    const bookId = req.params.bookId;
+
+    if (typeof bookId !== 'string') {
+      throw new BadRequestError('Invalid book ID.');
+    }
+
+    const book = await this._bookService.getPublisherBookDetails(
+      userId,
+      bookId,
+    );
+
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Publisher book details retrieved successfully.',
+      book,
     );
   }
 }

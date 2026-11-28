@@ -55,10 +55,24 @@ import { IAuthorRepository } from '../interfaces/repository/IAuthorRepository';
 import { IAuthorService } from '../interfaces/service/publisher/IAuthorService';
 import { AuthorController } from '../controllers/author.controller';
 
-import { s3Client, s3BucketName } from './s3';
+import { s3Client, s3BucketName, publicAssetBaseUrl } from './s3';
 import { S3StorageService } from '../services/storage/S3StorageService';
 import { IStorageService } from '../interfaces/service/storage/IStorageService';
 
+
+import { StorageCleanupTaskRepository } from '../repositories/storage/storage-cleanup-task.repository';
+
+import type {
+  IStorageCleanupTaskRepository,
+} from '../interfaces/repository/storage/IStorageCleanupTaskRepository';
+
+import { StorageCleanupService } from '../services/storage/storage-cleanup.service';
+
+import type {
+  IStorageCleanupService,
+} from '../interfaces/service/storage/IStorageCleanupService';
+
+import { StorageCleanupCron } from '../cron/storage-cleanup.cron';
 // --------------------------------------------------
 // Repositories
 // --------------------------------------------------
@@ -77,6 +91,9 @@ const bookRepository: IBookRepository = new BookRepository();
 const categoryRepository: ICategoryRepository = new CategoryRepository();
 
 const authorRepository: IAuthorRepository = new AuthorRepository();
+
+const storageCleanupTaskRepository: IStorageCleanupTaskRepository =
+  new StorageCleanupTaskRepository();
 
 // --------------------------------------------------
 // Shared services / infrastructure
@@ -97,7 +114,10 @@ const passwordResetTokenService = new RedisPasswordResetTokenService();
 const storageService: IStorageService = new S3StorageService(
   s3Client,
   s3BucketName,
+  publicAssetBaseUrl
 );
+
+
 
 // --------------------------------------------------
 // Application services
@@ -128,6 +148,7 @@ const bookChapterService: IBookChapterService = new BookChapterService(
   bookChapterRepository,
   bookRepository,
   publisherRepository,
+  storageCleanupTaskRepository,
   storageService
 );
 
@@ -136,7 +157,8 @@ const bookService: IBookService = new BookService(
   publisherRepository,
   authorRepository,
   storageService,
-  bookChapterRepository
+  bookChapterRepository,
+  categoryRepository
 );
 
 const categoryService: ICategoryService = new CategoryService(
@@ -146,6 +168,16 @@ const categoryService: ICategoryService = new CategoryService(
 const authorService: IAuthorService = new AuthorService(
   authorRepository,
   publisherRepository,
+);
+
+const storageCleanupService: IStorageCleanupService =
+  new StorageCleanupService(
+    storageCleanupTaskRepository,
+    storageService,
+  );
+
+export const storageCleanupCron = new StorageCleanupCron(
+  storageCleanupService,
 );
 // --------------------------------------------------
 // Controllers

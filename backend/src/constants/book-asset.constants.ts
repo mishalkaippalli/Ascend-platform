@@ -38,3 +38,5 @@ export const BOOK_ASSET_CONFIG: Record<
     },
   },
 };
+
+export const PUBLIC_BOOK_ASSET_URL_EXPIRY_SECONDS = 60 * 60;

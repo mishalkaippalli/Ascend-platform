@@ -6,10 +6,18 @@ import type {
   IUpdateBookChapterDTO,
   ICompleteChapterMediaUploadDTO,
   IGenerateChapterMediaUploadUrlDTO,
-  IGenerateChapterMediaUploadUrlResponseDTO
+  IGenerateChapterMediaUploadUrlResponseDTO,
+  IBookChapterDetailsDTO,
 } from '../../../dtos/book-chapter.dto';
 
 import type { BookChapterDocument } from '../../../models/book/book-chapter.model';
+
+export interface IDeleteChapterResult {
+  bookId: string;
+  chapterNumber: number;
+  totalChapters: number;
+  mediaCleanup: 'scheduled' | 'not_required';
+}
 
 export interface IBookChapterService {
   createChapter(
@@ -25,14 +33,22 @@ export interface IBookChapterService {
     data: IUpdateBookChapterDTO,
   ): Promise<BookChapterDocument>;
 
+  deleteChapter(
+    userId: Types.ObjectId,
+    bookId: Types.ObjectId,
+    chapterNumber: number,
+  ): Promise<IDeleteChapterResult>;
+
   getChaptersByBookId(
+    userId: Types.ObjectId,
     bookId: Types.ObjectId,
   ): Promise<BookChapterOverviewDTO[]>;
 
   getChapterByNumber(
+    userId: Types.ObjectId,
     bookId: Types.ObjectId,
     chapterNumber: number,
-  ): Promise<BookChapterDocument>;
+  ): Promise<IBookChapterDetailsDTO>;
 
   generateChapterMediaUploadUrl(
     userId: Types.ObjectId,
@@ -47,6 +63,4 @@ export interface IBookChapterService {
     chapterNumber: number,
     data: ICompleteChapterMediaUploadDTO,
   ): Promise<BookChapterDocument>;
-
-  
 }

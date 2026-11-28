@@ -1,6 +1,7 @@
 import type { Types } from 'mongoose';
 
 import type { ICreateBookDTO, IUpdateBookDTO } from '../../../dtos/book.dto';
+
 import type {
   IGenerateBookAssetUploadUrlDTO,
   IGenerateBookAssetUploadUrlResponseDTO,
@@ -12,6 +13,12 @@ import type {
   ICompleteBookAssetUploadDTO,
   ICompleteBookAssetUploadResponseDTO,
 } from '../../../dtos/book-asset.dto';
+
+import type {
+  IGetPublisherBooksQueryDTO,
+  IGetPublisherBooksResultDTO,
+  IPublisherBookDetailsDTO,
+} from '../../../dtos/publisher-book.dto';
 
 export interface IBookService {
   createBook(
@@ -41,4 +48,14 @@ export interface IBookService {
     userId: Types.ObjectId,
     bookId: string,
   ): Promise<BookDocument>;
+
+  getPublisherBooks(
+    userId: Types.ObjectId,
+    options: IGetPublisherBooksQueryDTO,
+  ): Promise<IGetPublisherBooksResultDTO>;
+
+  getPublisherBookDetails(
+    userId: Types.ObjectId,
+    bookId: string,
+  ): Promise<IPublisherBookDetailsDTO>;
 }

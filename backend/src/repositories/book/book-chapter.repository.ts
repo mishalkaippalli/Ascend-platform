@@ -1,11 +1,16 @@
-import { Types } from 'mongoose';
+import type { ClientSession, Types } from 'mongoose';
 
-import { IBookChapterRepository } from '../../interfaces/repository/IBookChapterRepository';
+import type { IBookChapterRepository } from '../../interfaces/repository/IBookChapterRepository';
+
 import {
   BookChapter,
+} from '../../models/book/book-chapter.model';
+
+import type {
   BookChapterDocument,
   IBookChapter,
 } from '../../models/book/book-chapter.model';
+
 import { BaseRepository } from '../base.repository';
 
 export class BookChapterRepository
@@ -28,13 +33,36 @@ export class BookChapterRepository
       .exec();
   }
 
-    async findByBookIdAndChapterNumber(
+  async findByBookIdAndChapterNumber(
     bookId: Types.ObjectId,
     chapterNumber: number,
-    ): Promise<BookChapterDocument | null> {
-    return BookChapter.findOne({
+    session?: ClientSession,
+  ): Promise<BookChapterDocument | null> {
+    const query = BookChapter.findOne({
+      bookId,
+      chapterNumber,
+    });
+
+    if (session) {
+      query.session(session);
+    }
+
+    return query.exec();
+  }
+
+  async deleteByBookIdAndChapterNumber(
+    bookId: Types.ObjectId,
+    chapterNumber: number,
+    session: ClientSession,
+  ): Promise<BookChapterDocument | null> {
+    return BookChapter.findOneAndDelete(
+      {
         bookId,
         chapterNumber,
-    }).exec();
-    }
+      },
+      {
+        session,
+      },
+    ).exec();
+  }
 }

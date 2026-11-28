@@ -1,7 +1,8 @@
 import api from '../api/axios'
 
 import type {
-  BookChapter,
+  BookChapterDetails,
+  BookChapterMutationResult,
   BookChapterApiResponse,
   BookChapterOverview,
   CreateBookChapterDTO,
@@ -23,10 +24,10 @@ export async function getBookChapters(
 export async function getBookChapterByNumber(
   bookId: string,
   chapterNumber: number,
-): Promise<BookChapter> {
-  const response = await api.get<BookChapterApiResponse<BookChapter>>(
-    `/books/${bookId}/chapters/${chapterNumber}`,
-  )
+): Promise<BookChapterDetails> {
+  const response = await api.get<
+    BookChapterApiResponse<BookChapterDetails>
+  >(`/books/${bookId}/chapters/${chapterNumber}`)
 
   return response.data.data
 }
@@ -35,11 +36,10 @@ export async function getBookChapterByNumber(
 export async function createBookChapter(
   bookId: string,
   data: CreateBookChapterDTO,
-): Promise<BookChapter> {
-  const response = await api.post<BookChapterApiResponse<BookChapter>>(
-    `/books/${bookId}/chapters`,
-    data,
-  )
+): Promise<BookChapterMutationResult> {
+  const response = await api.post<
+    BookChapterApiResponse<BookChapterMutationResult>
+  >(`/books/${bookId}/chapters`, data)
 
   return response.data.data
 }
@@ -49,11 +49,18 @@ export async function updateBookChapter(
   bookId: string,
   chapterNumber: number,
   data: UpdateBookChapterDTO,
-): Promise<BookChapter> {
-  const response = await api.patch<BookChapterApiResponse<BookChapter>>(
-    `/books/${bookId}/chapters/${chapterNumber}`,
-    data,
-  )
+): Promise<BookChapterMutationResult> {
+  const response = await api.patch<
+    BookChapterApiResponse<BookChapterMutationResult>
+  >(`/books/${bookId}/chapters/${chapterNumber}`, data)
 
   return response.data.data
+}
+
+// Delete an existing chapter and its associated media through the backend.
+export async function deleteBookChapter(
+  bookId: string,
+  chapterNumber: number,
+): Promise<void> {
+  await api.delete(`/books/${bookId}/chapters/${chapterNumber}`)
 }

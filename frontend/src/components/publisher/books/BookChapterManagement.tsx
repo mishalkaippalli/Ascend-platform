@@ -7,6 +7,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Trash2,
   Upload,
   Video,
   X,
@@ -15,6 +16,7 @@ import axios from 'axios'
 
 import {
   createBookChapter,
+  deleteBookChapter,
   getBookChapters,
   getBookChapterByNumber,
   updateBookChapter,
@@ -22,7 +24,8 @@ import {
 import { uploadChapterMedia } from '../../../services/publisher/chapterAssetService'
 
 import type {
-  BookChapter,
+  BookChapterDetails,
+  BookChapterMutationResult,
   BookChapterOverview,
   CreateBookChapterDTO,
 } from '../../../types/bookChapter'
@@ -33,10 +36,12 @@ const MAX_READING_CONTENT_SIZE = 4 * 1024 * 1024
 interface ChapterCompletionStatus {
   total: number
   complete: number
+  verificationFailed?: number
 }
 
 interface Props {
   bookId: string
+  readOnly?: boolean
   onChapterCompletionChange?: (status: ChapterCompletionStatus) => void
 }
 
@@ -70,10 +75,19 @@ const initialChapterMediaState = (uploaded = false): ChapterMediaState => ({
 })
 
 const initialChapterMediaStates = (
-  existingMedia?: BookChapter['media'],
+  existingMedia?: BookChapterDetails['media'],
 ): ChapterMediaStates => ({
-  audio: initialChapterMediaState(Boolean(existingMedia?.audio?.key)),
-  video: initialChapterMediaState(Boolean(existingMedia?.video?.key)),
+  audio: {
+    ...initialChapterMediaState(Boolean(existingMedia?.audio)),
+    previewUrl: existingMedia?.audio?.url ?? null,
+    durationSeconds: existingMedia?.audio?.durationSeconds ?? null,
+  },
+
+  video: {
+    ...initialChapterMediaState(Boolean(existingMedia?.video)),
+    previewUrl: existingMedia?.video?.url ?? null,
+    durationSeconds: existingMedia?.video?.durationSeconds ?? null,
+  },
 })
 
 function getApiErrorMessage(error: unknown): string {
@@ -108,12 +122,96 @@ function sortChapters(chapters: BookChapterOverview[]): BookChapterOverview[] {
   return [...chapters].sort((a, b) => a.chapterNumber - b.chapterNumber)
 }
 
-function toChapterOverview(chapter: BookChapter): BookChapterOverview {
+interface ChapterCompletionSnapshot {
+  completedChapterNumbers: number[]
+  verificationFailedChapterNumbers: number[]
+}
+
+function isChapterComplete(chapter: BookChapterDetails): boolean {
+  const audio = chapter.media?.audio
+  const video = chapter.media?.video
+
+  const hasAudio = Boolean(
+    audio?.url &&
+      Number.isFinite(audio.durationSeconds) &&
+      audio.durationSeconds > 0,
+  )
+  const hasVideo = Boolean(
+    video?.url &&
+      Number.isFinite(video.durationSeconds) &&
+      video.durationSeconds > 0,
+  )
+
+  return Boolean(
+    chapter.title.trim() &&
+      chapter.readingContent.trim() &&
+      hasAudio &&
+      hasVideo,
+  )
+}
+
+// Verify existing chapters with a small concurrency limit instead of firing
+// one request per chapter all at once. This restores accurate completion state
+// when a publisher reopens a saved draft or rejected book.
+async function getChapterCompletionSnapshot(
+  bookId: string,
+  chapters: BookChapterOverview[],
+): Promise<ChapterCompletionSnapshot> {
+  const results: Array<{
+    chapterNumber: number
+    complete: boolean
+    verified: boolean
+  } | null> = new Array(chapters.length).fill(null)
+
+  let nextIndex = 0
+  const concurrency = Math.min(5, chapters.length)
+
+  async function worker() {
+    while (nextIndex < chapters.length) {
+      const currentIndex = nextIndex
+      nextIndex += 1
+
+      const chapter = chapters[currentIndex]
+
+      try {
+        const details = await getBookChapterByNumber(bookId, chapter.chapterNumber)
+        results[currentIndex] = {
+          chapterNumber: chapter.chapterNumber,
+          complete: isChapterComplete(details),
+          verified: true,
+        }
+      } catch {
+        results[currentIndex] = {
+          chapterNumber: chapter.chapterNumber,
+          complete: false,
+          verified: false,
+        }
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: concurrency }, () => worker()))
+
+  return {
+    completedChapterNumbers: results.flatMap((result) =>
+      result?.verified && result.complete ? [result.chapterNumber] : [],
+    ),
+    verificationFailedChapterNumbers: results.flatMap((result) =>
+      result && !result.verified ? [result.chapterNumber] : [],
+    ),
+  }
+}
+
+function toChapterOverview(
+  chapter: BookChapterMutationResult,
+): BookChapterOverview {
   return {
     id: chapter._id,
     chapterNumber: chapter.chapterNumber,
     title: chapter.title,
-    ...(chapter.summary !== undefined ? { summary: chapter.summary } : {}),
+    ...(chapter.summary !== undefined
+      ? { summary: chapter.summary }
+      : {}),
   }
 }
 
@@ -172,6 +270,7 @@ function readMediaDuration(
 
 export default function BookChapterManagement({
   bookId,
+  readOnly = false,
   onChapterCompletionChange,
 }: Props) {
   const [chapters, setChapters] = useState<BookChapterOverview[]>([])
@@ -188,6 +287,10 @@ export default function BookChapterManagement({
   const objectUrls = useRef<Set<string>>(new Set())
   const chapterFormRef = useRef<HTMLFormElement | null>(null)
   const [completedChapterNumbers, setCompletedChapterNumbers] = useState<number[]>([])
+  const [verificationFailedChapterNumbers, setVerificationFailedChapterNumbers] =
+    useState<number[]>([])
+
+  const [isDeletingChapter, setIsDeletingChapter] = useState(false)
 
   // A chapter can be persisted before its S3 uploads finish. This snapshot
   // prevents a retry from creating a duplicate chapter.
@@ -212,23 +315,66 @@ export default function BookChapterManagement({
         const result = await getBookChapters(bookId)
         const sortedChapters = sortChapters(result)
 
-        if (isActive) {
-          setChapters(sortedChapters)
-          setChapterNumber(String(getNextChapterNumber(sortedChapters)))
+        if (!isActive) return
+
+        // Show the chapter list immediately; detailed completion verification
+        // continues in parallel so the rest of the page remains responsive.
+        setChapters(sortedChapters)
+        setChapterNumber(String(getNextChapterNumber(sortedChapters)))
+        setPageError('')
+
+        if (sortedChapters.length === 0) {
+          setCompletedChapterNumbers([])
+          setVerificationFailedChapterNumbers([])
+          onChapterCompletionChange?.({
+            total: 0,
+            complete: 0,
+            verificationFailed: 0,
+          })
+          return
         }
 
-        // A newly created draft starts without chapters. Completed chapters
-        // are counted after both media uploads finish successfully below.
-        // Draft-resume support can restore this count from overview metadata later.
-        if (isActive) {
+        // Read-only books do not need completion verification because the
+        // submission checklist is only available to editable books.
+        if (readOnly) {
           setCompletedChapterNumbers([])
+          setVerificationFailedChapterNumbers([])
           onChapterCompletionChange?.({
             total: sortedChapters.length,
             complete: 0,
+            verificationFailed: 0,
           })
+          return
+        }
+
+        const snapshot = await getChapterCompletionSnapshot(bookId, sortedChapters)
+
+        if (isActive) {
+          setCompletedChapterNumbers(snapshot.completedChapterNumbers)
+          setVerificationFailedChapterNumbers(snapshot.verificationFailedChapterNumbers)
+          onChapterCompletionChange?.({
+            total: sortedChapters.length,
+            complete: snapshot.completedChapterNumbers.length,
+            verificationFailed: snapshot.verificationFailedChapterNumbers.length,
+          })
+
+          if (snapshot.verificationFailedChapterNumbers.length > 0) {
+            setPageError(
+              `Unable to verify ${snapshot.verificationFailedChapterNumbers.length} chapter(s). Refresh the page or open those chapters to check their saved content and media.`,
+            )
+          }
         }
       } catch (error) {
-        if (isActive) setPageError(getApiErrorMessage(error))
+        if (isActive) {
+          setPageError(getApiErrorMessage(error))
+          setCompletedChapterNumbers([])
+          setVerificationFailedChapterNumbers([])
+          onChapterCompletionChange?.({
+            total: 0,
+            complete: 0,
+            verificationFailed: 0,
+          })
+        }
       } finally {
         if (isActive) setIsLoadingChapters(false)
       }
@@ -239,7 +385,7 @@ export default function BookChapterManagement({
     return () => {
       isActive = false
     }
-  }, [bookId, onChapterCompletionChange])
+  }, [bookId, readOnly, onChapterCompletionChange])
 
 // Revoke local preview URLs when this component is removed.
   useEffect(() => {
@@ -258,7 +404,8 @@ export default function BookChapterManagement({
   }
 
   function releasePreviewUrl(url: string | null) {
-    if (!url) return
+    if (!url || !objectUrls.current.has(url)) return
+
     URL.revokeObjectURL(url)
     objectUrls.current.delete(url)
   }
@@ -279,7 +426,7 @@ export default function BookChapterManagement({
   }
 
   function handleCreateAnotherChapter() {
-    if (isSaving || isLoadingChapters || isLoadingChapterNumber !== null || editingChapterNumber !== null || hasPendingChapterSave) return
+    if (isSaving || isDeletingChapter || isLoadingChapters || isLoadingChapterNumber !== null || editingChapterNumber !== null || hasPendingChapterSave) return
 
     resetChapterForm()
     chapterFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -292,7 +439,7 @@ export default function BookChapterManagement({
     const file = event.target.files?.[0]
     event.target.value = ''
 
-    if (!file || isSaving) return
+    if (!file || isSaving || isDeletingChapter) return
 
     if (!isValidMediaFile(file, mediaType)) {
       setMedia((current) => ({
@@ -358,6 +505,8 @@ export default function BookChapterManagement({
   }
 
   async function handleEditChapter(chapterNo: number) {
+    if (isDeletingChapter) return
+
     setPageError('')
     setFormError('')
     setSuccessMessage('')
@@ -380,10 +529,64 @@ export default function BookChapterManagement({
     }
   }
 
+  async function handleDeleteChapter() {
+    if (
+      editingChapterNumber === null ||
+      isSaving ||
+      isDeletingChapter ||
+      isLoadingChapterNumber !== null ||
+      hasPendingChapterSave
+    ) {
+      return
+    }
+
+    const chapterToDelete = editingChapterNumber
+
+    // Delete immediately without showing the browser's confirmation popup.
+    setIsDeletingChapter(true)
+    setPageError('')
+    setFormError('')
+    setSuccessMessage('')
+
+    try {
+      // The backend deletes the chapter and its associated S3 media.
+      await deleteBookChapter(bookId, chapterToDelete)
+
+      // Update the list and submission checklist only after the API succeeds.
+      const updatedChapterList = chapters.filter(
+        (chapter) => chapter.chapterNumber !== chapterToDelete,
+      )
+      const updatedCompletedChapterNumbers = completedChapterNumbers.filter(
+        (chapterNumber) => chapterNumber !== chapterToDelete,
+      )
+      const updatedVerificationFailedChapterNumbers =
+        verificationFailedChapterNumbers.filter(
+          (chapterNumber) => chapterNumber !== chapterToDelete,
+        )
+
+      setChapters(updatedChapterList)
+      setCompletedChapterNumbers(updatedCompletedChapterNumbers)
+      setVerificationFailedChapterNumbers(updatedVerificationFailedChapterNumbers)
+      onChapterCompletionChange?.({
+        total: updatedChapterList.length,
+        complete: updatedCompletedChapterNumbers.length,
+        verificationFailed: updatedVerificationFailedChapterNumbers.length,
+      })
+
+      // Clear the deleted chapter's form and media previews.
+      resetChapterForm(String(getNextChapterNumber(updatedChapterList)))
+      setSuccessMessage(`Chapter ${chapterToDelete} was deleted successfully.`)
+    } catch (error) {
+      setFormError(getApiErrorMessage(error))
+    } finally {
+      setIsDeletingChapter(false)
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (isSaving || isLoadingChapterNumber !== null) return
+    if (isSaving || isDeletingChapter || isLoadingChapterNumber !== null) return
 
     setPageError('')
     setFormError('')
@@ -580,10 +783,17 @@ export default function BookChapterManagement({
       const nextCompletedChapterNumbers = Array.from(
         new Set([...completedChapterNumbers, targetChapterNumber]),
       )
+      const nextVerificationFailedChapterNumbers =
+        verificationFailedChapterNumbers.filter(
+          (chapterNo) => chapterNo !== targetChapterNumber,
+        )
+
       setCompletedChapterNumbers(nextCompletedChapterNumbers)
+      setVerificationFailedChapterNumbers(nextVerificationFailedChapterNumbers)
       onChapterCompletionChange?.({
         total: updatedChapterList.length,
         complete: nextCompletedChapterNumbers.length,
+        verificationFailed: nextVerificationFailedChapterNumbers.length,
       })
 
       const nextNumber = String(getNextChapterNumber(updatedChapterList))
@@ -606,8 +816,9 @@ export default function BookChapterManagement({
         <p className="text-sm font-medium text-accent">Step 3</p>
         <h2 className="mt-1 text-xl font-semibold">Chapter management</h2>
         <p className="mt-2 max-w-2xl text-sm text-secondary">
-          Add the chapter text, its MP3 audio and its MP4 video together. All
-          three are required before a chapter is marked as saved.
+          {readOnly
+            ? 'Review the chapters currently saved with this book.'
+            : 'Add or edit chapter text, MP3 audio and MP4 video. All three are required before a chapter is marked as saved.'}
         </p>
       </div>
 
@@ -631,7 +842,8 @@ export default function BookChapterManagement({
         </div>
       )}
 
-      <form
+      {!readOnly && (
+        <form
         ref={chapterFormRef}
         onSubmit={handleSubmit}
         noValidate
@@ -650,7 +862,7 @@ export default function BookChapterManagement({
             <button
               type="button"
               onClick={() => resetChapterForm()}
-              disabled={isSaving}
+              disabled={isSaving || isDeletingChapter}
               className="inline-flex items-center gap-1 text-sm text-secondary hover:text-primary disabled:opacity-50"
             >
               <X className="h-4 w-4" />
@@ -701,7 +913,7 @@ export default function BookChapterManagement({
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             placeholder="Enter chapter title"
-            disabled={isSaving}
+            disabled={isSaving || isDeletingChapter}
             className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 outline-none focus:border-accent disabled:opacity-60"
           />
         </div>
@@ -718,7 +930,7 @@ export default function BookChapterManagement({
             value={summary}
             onChange={(event) => setSummary(event.target.value)}
             placeholder="Briefly describe this chapter"
-            disabled={isSaving}
+            disabled={isSaving || isDeletingChapter}
             className="w-full resize-y rounded-lg border border-border bg-surface px-3 py-2.5 outline-none focus:border-accent disabled:opacity-60"
           />
           <p className="mt-1 text-right text-xs text-secondary">
@@ -736,7 +948,7 @@ export default function BookChapterManagement({
             value={readingContent}
             onChange={(event) => setReadingContent(event.target.value)}
             placeholder="Write or paste your chapter content here..."
-            disabled={isSaving}
+            disabled={isSaving || isDeletingChapter}
             className="w-full resize-y rounded-lg border border-border bg-surface px-3 py-3 leading-7 outline-none focus:border-accent disabled:opacity-60"
           />
           <p
@@ -820,7 +1032,7 @@ export default function BookChapterManagement({
                       type="file"
                       accept={isAudio ? '.mp3,audio/mpeg' : '.mp4,video/mp4'}
                       onChange={(event) => void handleMediaSelection(mediaType, event)}
-                      disabled={isSaving}
+                      disabled={isSaving || isDeletingChapter}
                       className="block w-full text-sm text-secondary file:mr-3 file:rounded-lg file:border-0 file:bg-background file:px-3 file:py-2 file:font-medium file:text-primary hover:file:opacity-80 disabled:opacity-50"
                     />
                   </div>
@@ -891,19 +1103,35 @@ export default function BookChapterManagement({
 
         <div className="flex flex-wrap justify-end gap-3">
           {editingChapterNumber !== null && !hasPendingChapterSave && (
-            <button
-              type="button"
-              onClick={() => resetChapterForm()}
-              disabled={isSaving}
-              className="rounded-lg border border-border px-4 py-2.5 text-sm font-medium hover:bg-surface disabled:opacity-50"
-            >
-              Cancel
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => resetChapterForm()}
+                disabled={isSaving || isDeletingChapter}
+                className="rounded-lg border border-border px-4 py-2.5 text-sm font-medium hover:bg-surface disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleDeleteChapter()}
+                disabled={isSaving || isDeletingChapter}
+                className="inline-flex items-center gap-2 rounded-lg border border-error/30 px-4 py-2.5 text-sm font-medium text-error transition hover:bg-error/10 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isDeletingChapter ? (
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Trash2 className="h-4 w-4" />
+                )}
+                {isDeletingChapter ? 'Deleting chapter...' : 'Delete chapter'}
+              </button>
+            </>
           )}
 
           <button
             type="submit"
-            disabled={isSaving || isLoadingChapters || isLoadingChapterNumber !== null}
+            disabled={isSaving || isDeletingChapter || isLoadingChapters || isLoadingChapterNumber !== null}
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSaving ? (
@@ -930,15 +1158,18 @@ export default function BookChapterManagement({
           </button>
         </div>
       </form>
+      )}
 
       <div className="mt-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h3 className="font-semibold">Your chapters ({chapters.length})</h3>
-          <button
+          {!readOnly && (
+            <button
             type="button"
             onClick={handleCreateAnotherChapter}
             disabled={
               isSaving ||
+              isDeletingChapter ||
               isLoadingChapters ||
               isLoadingChapterNumber !== null ||
               editingChapterNumber !== null ||
@@ -949,6 +1180,7 @@ export default function BookChapterManagement({
             <Plus className="h-4 w-4" />
             {chapters.length === 0 ? 'Create first chapter' : 'Create another chapter'}
           </button>
+          )}
         </div>
 
         {isLoadingChapters ? (
@@ -961,7 +1193,9 @@ export default function BookChapterManagement({
             <BookOpen className="mx-auto h-8 w-8 text-secondary" />
             <p className="mt-3 font-medium">No chapters added yet</p>
             <p className="mt-1 text-sm text-secondary">
-              Create your first chapter using the form above.
+              {readOnly
+                ? 'This book does not contain any chapters.'
+                : 'Create your first chapter using the form above.'}
             </p>
           </div>
         ) : (
@@ -981,11 +1215,13 @@ export default function BookChapterManagement({
                   )}
                 </div>
 
-                <button
+                {!readOnly && (
+                  <button
                   type="button"
                   onClick={() => void handleEditChapter(chapter.chapterNumber)}
                   disabled={
                     isSaving ||
+                    isDeletingChapter ||
                     isLoadingChapterNumber !== null ||
                     hasPendingChapterSave
                   }
@@ -998,16 +1234,19 @@ export default function BookChapterManagement({
                   )}
                   Edit chapter
                 </button>
+                )}
               </div>
             ))}
           </div>
         )}
       </div>
 
-      <p className="mt-5 text-xs text-secondary">
-        Each chapter requires reading content, audio and video. Saving chapter
-        text also marks the book's AI chatbot indexing status as pending.
-      </p>
+      {!readOnly && (
+        <p className="mt-5 text-xs text-secondary">
+          Each chapter requires reading content, audio and video. Saving chapter
+          text also marks the book's AI chatbot indexing status as pending.
+        </p>
+      )}
     </section>
   )
 }

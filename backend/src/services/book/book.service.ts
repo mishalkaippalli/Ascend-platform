@@ -2,7 +2,6 @@ import slugify from 'slugify';
 import { Types } from 'mongoose';
 
 import type { ICreateBookDTO, IUpdateBookDTO } from '../../dtos/book.dto';
-import type { IBookRepository } from '../../interfaces/repository/IBookRepository';
 import type { IPublisherRepository } from '../../interfaces/repository/IPublisherRepository';
 import type { IBookChapterRepository } from '../../interfaces/repository/IBookChapterRepository';
 import type { IBookService } from '../../interfaces/service/book/IBookService';
@@ -14,8 +13,14 @@ import { BadRequestError } from '../../errors/bad-request.error';
 import { ForbiddenError } from '../../errors/forbidden.error';
 import { NotFoundError } from '../../errors/not-found.error';
 
+import type {
+  IBookRepository,
+  IPaginatedBooksResult,
+} from '../../interfaces/repository/IBookRepository';
+
 import type { BookDocument, IBook} from '../../models/book/book.model';
 import type { IAuthorRepository } from '../../interfaces/repository/IAuthorRepository';
+import type { ICategoryRepository } from '../../interfaces/repository/ICategoryRepository';
 
 import { IStorageService } from '../../interfaces/service/storage/IStorageService.js';
 
@@ -28,7 +33,17 @@ import type {
   ICompleteBookAssetUploadResponseDTO,
 } from '../../dtos/book-asset.dto.js';
 
-import { BOOK_ASSET_CONFIG } from '../../constants/book-asset.constants.js';
+import type {
+  IGetPublisherBooksQueryDTO,
+  IGetPublisherBooksResultDTO,
+  IPublisherBookDetailsDTO,
+} from '../../dtos/publisher-book.dto';
+
+import {
+  BOOK_ASSET_CONFIG,
+  PUBLIC_BOOK_ASSET_URL_EXPIRY_SECONDS,
+} from '../../constants/book-asset.constants.js';
+
 
 export class BookService implements IBookService {
   constructor(
@@ -37,12 +52,14 @@ export class BookService implements IBookService {
     private readonly _authorRepository: IAuthorRepository,
     private readonly _storageService: IStorageService,
     private readonly _bookChapterRepository: IBookChapterRepository,
+    private readonly _categoryRepository: ICategoryRepository,
   ) {}
 
   async createBook(
     userId: Types.ObjectId,
     data: ICreateBookDTO,
   ): Promise<BookDocument> {
+
     const publisher = await this._publisherRepository.findByUserId(userId);
 
     if (!publisher) {
@@ -640,37 +657,58 @@ export class BookService implements IBookService {
   }
 
   private async validateUploadedMedia(
-  key: string,
-  allowedContentTypes: readonly string[],
-  mediaLabel: string,
-): Promise<void> {
-  const metadata = await this._storageService.getObjectMetadata(key);
+    key: string,
+    allowedContentTypes: readonly string[],
+    expectedExtensions: Readonly<Record<string, string>>,
+    mediaLabel: string,
+  ): Promise<void> {
 
-  if (!metadata) {
-    throw new BadRequestError(
-      `${mediaLabel} was not found in storage. Please upload it again.`,
-    );
-  }
+    const metadata = await this._storageService.getObjectMetadata(key);
 
-  if (
-    !metadata.contentType ||
-    !allowedContentTypes.includes(metadata.contentType)
-  ) {
-    throw new BadRequestError(
-      `${mediaLabel} has an unsupported content type.`,
-    );
-  }
+    if (!metadata) {
+      throw new BadRequestError(
+        `${mediaLabel} was not found in storage. Please upload it again.`,
+      );
+    }
 
-  if (
-    metadata.contentLength === undefined ||
-    !Number.isInteger(metadata.contentLength) ||
-    metadata.contentLength <= 0
-  ) {
-    throw new BadRequestError(
-      `${mediaLabel} is empty or has an invalid file size.`,
-    );
+    if (
+      !metadata.contentType ||
+      !allowedContentTypes.includes(metadata.contentType)
+    ) {
+      throw new BadRequestError(
+        `${mediaLabel} has an unsupported content type.`,
+      );
+    }
+
+    const expectedExtension = expectedExtensions[metadata.contentType];
+
+    const fileName = key.split('/').pop() ?? '';
+    const extensionIndex = fileName.lastIndexOf('.');
+
+    const actualExtension =
+      extensionIndex > 0
+        ? fileName.slice(extensionIndex + 1).toLowerCase()
+        : '';
+
+    if (
+      !expectedExtension ||
+      actualExtension !== expectedExtension.toLowerCase()
+    ) {
+      throw new BadRequestError(
+        `${mediaLabel} has an invalid file extension.`,
+      );
+    }
+
+    if (
+      metadata.contentLength === undefined ||
+      !Number.isInteger(metadata.contentLength) ||
+      metadata.contentLength <= 0
+    ) {
+      throw new BadRequestError(
+        `${mediaLabel} is empty or has an invalid file size.`,
+      );
+    }
   }
-}
   async submitBook(
     userId: Types.ObjectId,
     bookId: string,
@@ -728,6 +766,23 @@ export class BookService implements IBookService {
       throw new BadRequestError('At least one category is required.');
     }
 
+    const uniqueCategoryIds = new Set(
+      book.categoryIds.map((categoryId) => categoryId.toString()),
+    );
+
+    if (uniqueCategoryIds.size !== book.categoryIds.length) {
+      throw new BadRequestError('Duplicate categories are not allowed.');
+    }
+
+    const activeCategories =
+      await this._categoryRepository.findActiveByIds(book.categoryIds);
+
+    if (activeCategories.length !== book.categoryIds.length) {
+      throw new BadRequestError(
+        'One or more categories are invalid or inactive. Please select active categories.',
+      );
+    }
+
     const authors = await Promise.all(
       book.authorIds.map((authorId) =>
         this._authorRepository.findByIdAndPublisherId(
@@ -760,6 +815,7 @@ export class BookService implements IBookService {
     await this.validateUploadedMedia(
       coverImageKey,
       BOOK_ASSET_CONFIG.coverImage.allowedContentTypes,
+      BOOK_ASSET_CONFIG.coverImage.extensions,
       'Cover image',
     );
 
@@ -783,6 +839,7 @@ export class BookService implements IBookService {
     await this.validateUploadedMedia(
       promotionalVideo.key,
       BOOK_ASSET_CONFIG.promotionalVideo.allowedContentTypes,
+      BOOK_ASSET_CONFIG.promotionalVideo.extensions,
       'Promotional video',
     );
 
@@ -806,6 +863,7 @@ export class BookService implements IBookService {
     await this.validateUploadedMedia(
       audioPreview.key,
       BOOK_ASSET_CONFIG.audioPreview.allowedContentTypes,
+      BOOK_ASSET_CONFIG.audioPreview.extensions,
       'Promotional audio preview',
     );
 
@@ -819,28 +877,237 @@ export class BookService implements IBookService {
       );
     }
 
-    // Validate chapter content.
     for (const chapter of chapters) {
       if (!chapter.title.trim() || !chapter.readingContent.trim()) {
         throw new BadRequestError(
           `Chapter ${chapter.chapterNumber} must have a title and reading content.`,
         );
       }
+
+      const chapterAudio = chapter.media?.audio;
+
+      if (!chapterAudio?.key) {
+        throw new BadRequestError(
+          `Chapter ${chapter.chapterNumber} is missing audio.`,
+        );
+      }
+
+      if (
+        !Number.isInteger(chapterAudio.durationSeconds) ||
+        chapterAudio.durationSeconds <= 0
+      ) {
+        throw new BadRequestError(
+          `Chapter ${chapter.chapterNumber} has an invalid audio duration.`,
+        );
+      }
+
+      await this.validateUploadedMedia(
+        chapterAudio.key,
+        ['audio/mpeg'],
+        { 'audio/mpeg': 'mp3' },
+        `Chapter ${chapter.chapterNumber} audio`,
+      );
+
+      const chapterVideo = chapter.media?.video;
+
+      if (!chapterVideo?.key) {
+        throw new BadRequestError(
+          `Chapter ${chapter.chapterNumber} is missing video.`,
+        );
+      }
+
+      if (
+        !Number.isInteger(chapterVideo.durationSeconds) ||
+        chapterVideo.durationSeconds <= 0
+      ) {
+        throw new BadRequestError(
+          `Chapter ${chapter.chapterNumber} has an invalid video duration.`,
+        );
+      }
+      await this.validateUploadedMedia(
+        chapterVideo.key,
+        ['video/mp4'],
+        { 'video/mp4': 'mp4' },
+        `Chapter ${chapter.chapterNumber} video`,
+      );
     }
 
-    // Update submission information.
     book.status = BookStatus.PENDING_REVIEW;
     book.submittedAt = new Date();
     book.submissionCount += 1;
 
-    // Clear previous review information during resubmission.
     book.set({
       reviewedAt: undefined,
       reviewedBy: undefined,
       rejectionReason: undefined,
     });
 
-    // Save and return the updated book.
     return await book.save();
+  }
+
+  async getPublisherBooks(
+    userId: Types.ObjectId,
+    options: IGetPublisherBooksQueryDTO,
+  ): Promise<IGetPublisherBooksResultDTO> {
+    const publisher = await this._publisherRepository.findByUserId(userId);
+
+    if (!publisher) {
+      throw new NotFoundError('Publisher profile not found.');
+    }
+
+    const result: IPaginatedBooksResult =
+      await this._bookRepository.findByPublisherIdPaginated(
+        publisher._id,
+        options,
+      );
+
+    const books = await Promise.all(
+      result.books.map(async (book) => {
+        const coverImageUrl = book.coverImage?.key
+          ? await this._storageService.generateDownloadUrl(
+              book.coverImage.key,
+              PUBLIC_BOOK_ASSET_URL_EXPIRY_SECONDS,
+            )
+          : null;
+
+        return {
+          id: book._id.toString(),
+          title: book.title,
+          slug: book.slug,
+          status: book.status,
+
+          coverImage: coverImageUrl
+            ? { url: coverImageUrl }
+            : null,
+
+          price: book.priceInPaise / 100,
+
+          salePrice:
+            book.salePriceInPaise !== undefined
+              ? book.salePriceInPaise / 100
+              : null,
+
+          totalChapters: book.totalChapters,
+          createdAt: book.createdAt,
+          updatedAt: book.updatedAt,
+          submittedAt: book.submittedAt ?? null,
+        };
+      }),
+    );
+
+    return {
+      books,
+      total: result.total,
+    };
+  }
+
+  async getPublisherBookDetails(
+    userId: Types.ObjectId,
+    bookId: string,
+  ): Promise<IPublisherBookDetailsDTO> {
+
+    const publisher = await this._publisherRepository.findByUserId(userId);
+
+    if (!publisher) {
+      throw new NotFoundError('Publisher profile not found.');
+    }
+
+    if (!Types.ObjectId.isValid(bookId)) {
+      throw new BadRequestError('Invalid book ID.');
+    }
+
+    const book = await this._bookRepository.findByIdAndPublisherId(
+      new Types.ObjectId(bookId),
+      publisher._id,
+    );
+
+    if (!book) {
+      throw new NotFoundError('Book not found.');
+    }
+
+    const [
+      coverImageUrl,
+      promotionalVideoUrl,
+      audioPreviewUrl,
+    ] = await Promise.all([
+      book.coverImage?.key
+        ? this._storageService.generateDownloadUrl(
+            book.coverImage.key,
+            PUBLIC_BOOK_ASSET_URL_EXPIRY_SECONDS,
+          )
+        : null,
+
+      book.promotionalVideo?.key
+        ? this._storageService.generateDownloadUrl(
+            book.promotionalVideo.key,
+            PUBLIC_BOOK_ASSET_URL_EXPIRY_SECONDS,
+          )
+        : null,
+
+      book.audioPreview?.key
+        ? this._storageService.generateDownloadUrl(
+            book.audioPreview.key,
+            PUBLIC_BOOK_ASSET_URL_EXPIRY_SECONDS,
+          )
+        : null,
+    ]);
+
+    return {
+      id: book._id.toString(),
+      title: book.title,
+      slug: book.slug,
+      description: book.description,
+
+      authorIds: book.authorIds.map((authorId) =>
+        authorId.toString(),
+      ),
+
+      categoryIds: book.categoryIds.map((categoryId) =>
+        categoryId.toString(),
+      ),
+
+      coverImage: coverImageUrl
+        ? { url: coverImageUrl }
+        : null,
+
+      promotionalVideo:
+        book.promotionalVideo && promotionalVideoUrl
+          ? {
+              url: promotionalVideoUrl,
+              durationSeconds: book.promotionalVideo.durationSeconds,
+            }
+          : null,
+
+      audioPreview:
+        book.audioPreview && audioPreviewUrl
+          ? {
+              url: audioPreviewUrl,
+              durationSeconds: book.audioPreview.durationSeconds,
+            }
+          : null,
+
+      previewText: book.previewText,
+
+      price: book.priceInPaise / 100,
+
+      salePrice:
+        book.salePriceInPaise !== undefined
+          ? book.salePriceInPaise / 100
+          : null,
+
+      language: book.language,
+
+      status: book.status,
+      totalChapters: book.totalChapters,
+
+      submissionCount: book.submissionCount,
+      submittedAt: book.submittedAt ?? null,
+      reviewedAt: book.reviewedAt ?? null,
+      rejectionReason: book.rejectionReason ?? null,
+      publishedAt: book.publishedAt ?? null,
+
+      createdAt: book.createdAt,
+      updatedAt: book.updatedAt,
+    };
   }
 }

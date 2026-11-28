@@ -8,9 +8,11 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Trash2,
   X,
 } from 'lucide-react'
 import axios from 'axios'
+import { useNavigate } from 'react-router-dom'
 import type { PublicCategory } from '../../types/category'
 import type { CreateBookDTO, SubmitBookResponse } from '../../types/book'
 import type { BookAssetType } from '../../types/bookAsset'
@@ -70,6 +72,28 @@ interface ChapterCompletionStatus {
   complete: number
 }
 
+function areBookFormsEqual(first: BookFormState, second: BookFormState): boolean {
+  const sameIds = (left: string[], right: string[]) => {
+    if (left.length !== right.length) return false
+
+    const sortedLeft = [...left].sort()
+    const sortedRight = [...right].sort()
+
+    return sortedLeft.every((id, index) => id === sortedRight[index])
+  }
+
+  return (
+    first.title === second.title &&
+    first.description === second.description &&
+    sameIds(first.authorIds, second.authorIds) &&
+    sameIds(first.categoryIds, second.categoryIds) &&
+    first.price === second.price &&
+    first.salePrice === second.salePrice &&
+    first.language === second.language &&
+    first.previewText === second.previewText
+  )
+}
+
 function getApiErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status
@@ -103,6 +127,7 @@ function isValidPrice(value: string): boolean {
 }
 
 export default function PublisherCreateBookPage() {
+  const navigate = useNavigate()
   const [categories, setCategories] = useState<PublicCategory[]>([])
   const [isLoadingCategories, setIsLoadingCategories] = useState(true)
   const [categoryError, setCategoryError] = useState('')
@@ -140,7 +165,10 @@ export default function PublisherCreateBookPage() {
     complete: 0,
   })
   const [isSubmittingForReview, setIsSubmittingForReview] = useState(false)
+  const [isSavingDraft, setIsSavingDraft] = useState(false)
   const [submissionError, setSubmissionError] = useState('')
+  const [draftActionError, setDraftActionError] = useState('')
+  const [deleteNotice, setDeleteNotice] = useState('')
   const [submittedBook, setSubmittedBook] = useState<SubmitBookResponse['data'] | null>(null)
 
   const handleRequiredBookAssetsChange = useCallback(
@@ -531,10 +559,109 @@ const handleRetryCategories = async () => {
     }
   }
 
+  // Persist changed book information. Media and chapters are already saved
+  // independently by their upload and chapter-management workflows.
+  async function persistBookInformation(): Promise<boolean> {
+    if (!createdBook) return false
+
+    setDraftActionError('')
+
+    if (savedForm && areBookFormsEqual(form, savedForm)) {
+      setIsBookDetailsExpanded(false)
+      return true
+    }
+
+    const validationErrors = validateForm()
+
+    if (savedForm?.salePrice && !form.salePrice.trim()) {
+      validationErrors.salePrice =
+        'Removing an existing sale price is not supported yet. Keep the current sale price for now.'
+    }
+
+    setErrors(validationErrors)
+
+    if (Object.keys(validationErrors).length > 0) {
+      setIsBookDetailsExpanded(true)
+      setDraftActionError('Please correct the book information before continuing.')
+      return false
+    }
+
+    const payload: CreateBookDTO = {
+      title: form.title.trim(),
+      description: form.description.trim(),
+      authorIds: [...form.authorIds],
+      categoryIds: [...form.categoryIds],
+      price: Number(form.price),
+      language: form.language.trim(),
+      previewText: form.previewText.trim(),
+    }
+
+    if (form.salePrice.trim()) {
+      payload.salePrice = Number(form.salePrice)
+    }
+
+    try {
+      const result = await updateBook(createdBook.id, payload)
+      const nextSavedForm: BookFormState = {
+        ...form,
+        authorIds: [...form.authorIds],
+        categoryIds: [...form.categoryIds],
+      }
+
+      setCreatedBook((current) =>
+        current ? { ...current, title: result.title, slug: result.slug } : current,
+      )
+      setForm(nextSavedForm)
+      setSavedForm(nextSavedForm)
+      setErrors({})
+      setSuccessMessage('Your book information has been saved.')
+      setIsBookDetailsExpanded(false)
+      return true
+    } catch (error) {
+      setDraftActionError(getApiErrorMessage(error))
+      setIsBookDetailsExpanded(true)
+      return false
+    }
+  }
+
+  // Save any unsaved book information, then return to the publisher's book list.
+  async function handleSaveAsDraft() {
+    if (!createdBook || isSavingDraft || isSubmitting || isSubmittingForReview) return
+
+    setDeleteNotice('')
+    setIsSavingDraft(true)
+
+    try {
+      const saved = await persistBookInformation()
+
+      if (saved) {
+        navigate('/publisher/books')
+      }
+    } finally {
+      setIsSavingDraft(false)
+    }
+  }
+
+  // Whole-book deletion is not connected until its backend endpoint is available.
+  function handleDeleteBookPlaceholder() {
+    setDraftActionError('')
+    setDeleteNotice(
+      'Book deletion is not available yet. No book, chapter or media has been deleted.',
+    )
+  }
+
   async function handleSubmitForVerification() {
-    if (!createdBook || isSubmittingForReview || submittedBook) return
+    if (
+      !createdBook ||
+      isSubmittingForReview ||
+      isSavingDraft ||
+      isSubmitting ||
+      submittedBook
+    ) return
 
     setSubmissionError('')
+    setDraftActionError('')
+    setDeleteNotice('')
 
     const missingRequirements: string[] = []
 
@@ -557,6 +684,10 @@ const handleRetryCategories = async () => {
     setIsSubmittingForReview(true)
 
     try {
+      // Save book information changes before submitting the latest version.
+      const informationSaved = await persistBookInformation()
+      if (!informationSaved) return
+
       const result = await submitBook(createdBook.id)
       setSubmittedBook(result)
       setSuccessMessage('Your book was submitted for admin verification.')
@@ -923,32 +1054,78 @@ const handleRetryCategories = async () => {
               </div>
             )}
 
-            <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs text-secondary">
+            {draftActionError && (
+              <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-error/20 bg-error/10 p-4 text-sm text-error">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <p>{draftActionError}</p>
+              </div>
+            )}
+
+            {deleteNotice && (
+              <div role="status" className="mb-4 rounded-xl border border-border bg-background p-4 text-sm text-secondary">
+                {deleteNotice}
+              </div>
+            )}
+
+            <div className="border-t border-border pt-5">
+              <p className="mb-4 text-xs text-secondary">
                 Your book remains a draft until you submit it. Submission does not publish it.
               </p>
-              <button
-                type="button"
-                onClick={() => void handleSubmitForVerification()}
-                disabled={
-                  isSubmittingForReview ||
-                  !allRequiredBookAssetsComplete ||
-                  !allChaptersComplete
-                }
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-6 py-3 font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isSubmittingForReview ? (
-                  <>
-                    <RefreshCw className="h-4 w-4 animate-spin" />
-                    Submitting for verification...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle className="h-4 w-4" />
-                    Submit book for verification
-                  </>
-                )}
-              </button>
+
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveAsDraft()}
+                    disabled={isSavingDraft || isSubmitting || isSubmittingForReview}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background px-5 py-3 font-medium transition hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isSavingDraft ? (
+                      <>
+                        <RefreshCw className="h-4 w-4 animate-spin" />
+                        Saving draft...
+                      </>
+                    ) : (
+                      'Save book as draft'
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleDeleteBookPlaceholder}
+                    disabled={isSavingDraft || isSubmitting || isSubmittingForReview}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-error/30 px-5 py-3 font-medium text-error transition hover:bg-error/5 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Delete book
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void handleSubmitForVerification()}
+                  disabled={
+                    isSubmittingForReview ||
+                    isSavingDraft ||
+                    isSubmitting ||
+                    !allRequiredBookAssetsComplete ||
+                    !allChaptersComplete
+                  }
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-6 py-3 font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isSubmittingForReview ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                      Submitting for verification...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle className="h-4 w-4" />
+                      Submit book for verification
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </section>
         )}

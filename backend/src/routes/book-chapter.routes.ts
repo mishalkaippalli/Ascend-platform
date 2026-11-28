@@ -36,17 +36,32 @@ router.patch(
   bookChapterController.updateChapter.bind(bookChapterController),
 );
 
-// Retrieve all chapters belonging to a book.
-router.get(
-  '/:bookId/chapters',
-  bookChapterController.getChaptersByBookId.bind(bookChapterController),
+// Delete an existing chapter.
+router.delete(
+  '/:bookId/chapters/:chapterNumber',
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.PUBLISHER),
+  bookChapterController.deleteChapter.bind(bookChapterController),
 );
 
-// Retrieve one chapter by its number.
+// Retrieve all chapters belonging to the publisher's book.
+router.get(
+  '/:bookId/chapters',
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.PUBLISHER),
+  bookChapterController.getChaptersByBookId.bind(
+    bookChapterController,
+  ),
+);
+
+// Retrieve one chapter belonging to the publisher's book.
 router.get(
   '/:bookId/chapters/:chapterNumber',
   authenticateMiddleware.execute.bind(authenticateMiddleware),
-  bookChapterController.getChapterByNumber.bind(bookChapterController),
+  authorizationMiddleware.execute(UserRole.PUBLISHER),
+  bookChapterController.getChapterByNumber.bind(
+    bookChapterController,
+  ),
 );
 
 // Generate a presigned URL for chapter media upload.
