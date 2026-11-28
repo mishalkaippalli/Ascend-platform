@@ -25,6 +25,7 @@ import {
   createBook,
   getBookCategories,
   updateBook,
+  deleteBook,
   submitBook,
 } from '../../services/publisher/bookService'
 import AuthorSelection from '../../components/publisher/books/AuthorSelection'
@@ -94,7 +95,7 @@ function areBookFormsEqual(first: BookFormState, second: BookFormState): boolean
   )
 }
 
-function getApiErrorMessage(error: unknown): string {
+function getApiErrorMessage(error: unknown, fallback?: string): string {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status
     const message = error.response?.data?.message
@@ -103,7 +104,7 @@ function getApiErrorMessage(error: unknown): string {
       return 'Your session may have expired. Please sign in again.'
     }
 
-    if (status === 403) {
+    if (status === 403 && !fallback) {
       return 'Your publisher account may not be approved to create books yet.'
     }
 
@@ -116,7 +117,7 @@ function getApiErrorMessage(error: unknown): string {
     }
   }
 
-  return 'Something went wrong. Please try again.'
+  return fallback ?? 'Something went wrong. Please try again.'
 }
 
 // Prices must be non-negative and have at most two decimal places.
@@ -168,7 +169,8 @@ export default function PublisherCreateBookPage() {
   const [isSavingDraft, setIsSavingDraft] = useState(false)
   const [submissionError, setSubmissionError] = useState('')
   const [draftActionError, setDraftActionError] = useState('')
-  const [deleteNotice, setDeleteNotice] = useState('')
+  const [isDeletingBook, setIsDeletingBook] = useState(false)
+  const deletePending = useRef(false)
   const [submittedBook, setSubmittedBook] = useState<SubmitBookResponse['data'] | null>(null)
 
   const handleRequiredBookAssetsChange = useCallback(
@@ -482,7 +484,7 @@ const handleRetryCategories = async () => {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (isSubmitting) return
+    if (isSubmitting || isDeletingBook) return
 
     setSubmitError('')
 
@@ -626,9 +628,8 @@ const handleRetryCategories = async () => {
 
   // Save any unsaved book information, then return to the publisher's book list.
   async function handleSaveAsDraft() {
-    if (!createdBook || isSavingDraft || isSubmitting || isSubmittingForReview) return
+    if (isDeletingBook || !createdBook || isSavingDraft || isSubmitting || isSubmittingForReview) return
 
-    setDeleteNotice('')
     setIsSavingDraft(true)
 
     try {
@@ -642,17 +643,27 @@ const handleRetryCategories = async () => {
     }
   }
 
-  // Whole-book deletion is not connected until its backend endpoint is available.
-  function handleDeleteBookPlaceholder() {
+  async function handleDeleteBook() {
+    if (!createdBook || isSavingDraft || isSubmitting || isSubmittingForReview || deletePending.current) return
+
+    deletePending.current = true
+    setIsDeletingBook(true)
     setDraftActionError('')
-    setDeleteNotice(
-      'Book deletion is not available yet. No book, chapter or media has been deleted.',
-    )
+
+    try {
+      await deleteBook(createdBook.id)
+      navigate('/publisher/books', { replace: true })
+    } catch (error) {
+      setDraftActionError(getApiErrorMessage(error, 'Unable to delete this book.'))
+      deletePending.current = false
+      setIsDeletingBook(false)
+    }
   }
 
   async function handleSubmitForVerification() {
     if (
       !createdBook ||
+      isDeletingBook ||
       isSubmittingForReview ||
       isSavingDraft ||
       isSubmitting ||
@@ -661,7 +672,6 @@ const handleRetryCategories = async () => {
 
     setSubmissionError('')
     setDraftActionError('')
-    setDeleteNotice('')
 
     const missingRequirements: string[] = []
 
@@ -941,7 +951,7 @@ const handleRetryCategories = async () => {
                   <button
                     type="button"
                     onClick={cancelBookDetailsEdit}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || isDeletingBook}
                     className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-5 py-3 font-medium transition hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <X className="h-4 w-4" />
@@ -951,7 +961,7 @@ const handleRetryCategories = async () => {
                   <button
                     type="button"
                     onClick={resetForm}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || isDeletingBook}
                     className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-5 py-3 font-medium transition hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <X className="h-4 w-4" />
@@ -962,6 +972,7 @@ const handleRetryCategories = async () => {
                 <button
                   type="submit"
                   disabled={
+                    isDeletingBook ||
                     isSubmitting ||
                     isLoadingCategories ||
                     Boolean(categoryError) ||
@@ -1061,12 +1072,6 @@ const handleRetryCategories = async () => {
               </div>
             )}
 
-            {deleteNotice && (
-              <div role="status" className="mb-4 rounded-xl border border-border bg-background p-4 text-sm text-secondary">
-                {deleteNotice}
-              </div>
-            )}
-
             <div className="border-t border-border pt-5">
               <p className="mb-4 text-xs text-secondary">
                 Your book remains a draft until you submit it. Submission does not publish it.
@@ -1077,7 +1082,7 @@ const handleRetryCategories = async () => {
                   <button
                     type="button"
                     onClick={() => void handleSaveAsDraft()}
-                    disabled={isSavingDraft || isSubmitting || isSubmittingForReview}
+                    disabled={isDeletingBook || isSavingDraft || isSubmitting || isSubmittingForReview}
                     className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background px-5 py-3 font-medium transition hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isSavingDraft ? (
@@ -1092,12 +1097,12 @@ const handleRetryCategories = async () => {
 
                   <button
                     type="button"
-                    onClick={handleDeleteBookPlaceholder}
-                    disabled={isSavingDraft || isSubmitting || isSubmittingForReview}
+                    onClick={() => void handleDeleteBook()}
+                    disabled={isDeletingBook || isSavingDraft || isSubmitting || isSubmittingForReview}
                     className="inline-flex items-center justify-center gap-2 rounded-xl border border-error/30 px-5 py-3 font-medium text-error transition hover:bg-error/5 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Trash2 className="h-4 w-4" />
-                    Delete book
+                    {isDeletingBook ? 'Deleting book…' : 'Delete book'}
                   </button>
                 </div>
 
@@ -1105,6 +1110,7 @@ const handleRetryCategories = async () => {
                   type="button"
                   onClick={() => void handleSubmitForVerification()}
                   disabled={
+                    isDeletingBook ||
                     isSubmittingForReview ||
                     isSavingDraft ||
                     isSubmitting ||

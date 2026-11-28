@@ -51,6 +51,18 @@ export class BookRepository
     return query.exec();
   }
 
+  async deleteByIdAndPublisherId(
+    bookId: Types.ObjectId,
+    publisherId: Types.ObjectId,
+    allowedStatuses: readonly BookStatus[],
+    session: ClientSession,
+  ): Promise<BookDocument | null> {
+    return this._model.findOneAndDelete(
+      { _id: bookId, publisherId, status: { $in: allowedStatuses } },
+      { session },
+    ).exec();
+  }
+
   async findByPublisherIdPaginated(
     publisherId: Types.ObjectId,
     options: IFindPublisherBooksOptions,

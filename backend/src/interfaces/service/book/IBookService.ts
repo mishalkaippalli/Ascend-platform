@@ -20,7 +20,18 @@ import type {
   IPublisherBookDetailsDTO,
 } from '../../../dtos/publisher-book.dto';
 
+export interface IDeleteBookResult {
+  bookId: string;
+  deletedChapterCount: number;
+  mediaCleanup: 'scheduled' | 'not_required';
+}
+
 export interface IBookService {
+  deleteBook(
+    userId: Types.ObjectId,
+    bookId: Types.ObjectId,
+  ): Promise<IDeleteBookResult>;
+
   createBook(
     userId: Types.ObjectId,
     data: ICreateBookDTO,

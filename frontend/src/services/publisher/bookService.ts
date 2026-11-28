@@ -6,6 +6,7 @@ import type {
 import type {
   CreateBookDTO,
   CreateBookResponse,
+  DeleteBookResponse,
   UpdateBookResponse,
   SubmitBookResponse,
 } from '../../types/book'
@@ -64,6 +65,13 @@ export async function updateBook(
   return response.data.data
 }
 
+
+export async function deleteBook(
+  bookId: string,
+): Promise<DeleteBookResponse['data']> {
+  const { data } = await api.delete<DeleteBookResponse>(`/books/${bookId}`)
+  return data.data
+}
 
 // Submit a completed draft for admin verification.
 export async function submitBook(

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { isAxiosError } from 'axios'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -17,6 +17,7 @@ import {
 import {
   getBookCategories,
   getPublisherBookDetails,
+  deleteBook,
   submitBook,
   updateBook,
 } from '../../services/publisher/bookService'
@@ -304,7 +305,8 @@ function PublisherBookDetailsPage() {
   const [isSubmittingForReview, setIsSubmittingForReview] = useState(false)
   const [submissionError, setSubmissionError] = useState('')
   const [submissionSuccess, setSubmissionSuccess] = useState('')
-  const [deleteNotice, setDeleteNotice] = useState('')
+  const [isDeletingBook, setIsDeletingBook] = useState(false)
+  const deletePending = useRef(false)
 
   const [bookAssetStatus, setBookAssetStatus] =
     useState<BookAssetStatus>(initialBookAssetStatus)
@@ -540,7 +542,7 @@ function PublisherBookDetailsPage() {
   // Save only the book information section. Media and chapters are persisted
   // by their own managers after each successful upload or chapter save.
   async function persistBookInformation(): Promise<boolean> {
-    if (!book || !form || isSaving || isSubmittingForReview) return false
+    if (isDeletingBook || !book || !form || isSaving || isSubmittingForReview) return false
 
     setSaveError('')
     setSaveSuccess('')
@@ -635,11 +637,10 @@ function PublisherBookDetailsPage() {
   }
 
   async function handleSaveAsDraft() {
-    if (isSavingDraft || isSaving || isSubmittingForReview) return
+    if (isDeletingBook || isSavingDraft || isSaving || isSubmittingForReview) return
 
     setIsSavingDraft(true)
     setSubmissionError('')
-    setDeleteNotice('')
 
     try {
       const saved = await persistBookInformation()
@@ -653,11 +654,10 @@ function PublisherBookDetailsPage() {
   }
 
   async function handleSubmitForVerification() {
-    if (isSubmittingForReview || isSaving || isSavingDraft || !book) return
+    if (isDeletingBook || isSubmittingForReview || isSaving || isSavingDraft || !book) return
 
     setSubmissionError('')
     setSubmissionSuccess('')
-    setDeleteNotice('')
 
     if (!isBookAssetStatusReady || !isChapterCompletionReady) {
       setSubmissionError(
@@ -732,17 +732,21 @@ function PublisherBookDetailsPage() {
     }
   }
 
-  function handleDeleteBookPlaceholder() {
-    if (isSaving || isSavingDraft || isSubmittingForReview) return
+  async function handleDeleteBook() {
+    if (!book || isSaving || isSavingDraft || isSubmittingForReview || deletePending.current) return
 
-    const confirmed = window.confirm(
-      'Are you sure you want to delete this book? The delete service is not connected yet, so no data will be deleted.',
-    )
+    deletePending.current = true
+    setIsDeletingBook(true)
+    setSubmissionError('')
+    setSubmissionSuccess('')
 
-    if (confirmed) {
-      setDeleteNotice(
-        'Book deletion is not available yet. No book, chapter or media data has been deleted.',
-      )
+    try {
+      await deleteBook(book.id)
+      navigate('/publisher/books', { replace: true })
+    } catch (error) {
+      setSubmissionError(getApiErrorMessage(error, 'Unable to delete this book.'))
+      deletePending.current = false
+      setIsDeletingBook(false)
     }
   }
 
@@ -979,7 +983,7 @@ function PublisherBookDetailsPage() {
                     setIsBookDetailsExpanded(true)
                   }
                 }}
-                disabled={isSaving || isSavingDraft || isSubmittingForReview}
+                disabled={isDeletingBook || isSaving || isSavingDraft || isSubmittingForReview}
                 className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-medium transition hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isBookDetailsExpanded ? (
@@ -1287,15 +1291,6 @@ function PublisherBookDetailsPage() {
               </div>
             )}
 
-            {deleteNotice && (
-              <div
-                role="status"
-                className="mb-4 rounded-xl border border-border bg-background p-4 text-sm text-secondary"
-              >
-                {deleteNotice}
-              </div>
-            )}
-
             <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-secondary">
                 Your book remains a draft until you submit it. Submission does not publish it.
@@ -1305,7 +1300,7 @@ function PublisherBookDetailsPage() {
                 <button
                   type="button"
                   onClick={() => void handleSaveAsDraft()}
-                  disabled={isSaving || isSavingDraft || isSubmittingForReview}
+                  disabled={isDeletingBook || isSaving || isSavingDraft || isSubmittingForReview}
                   className="inline-flex items-center justify-center gap-2 rounded-xl border border-border px-5 py-3 text-sm font-semibold transition hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isSavingDraft ? (
@@ -1318,12 +1313,12 @@ function PublisherBookDetailsPage() {
 
                 <button
                   type="button"
-                  onClick={handleDeleteBookPlaceholder}
-                  disabled={isSaving || isSavingDraft || isSubmittingForReview}
+                  onClick={() => void handleDeleteBook()}
+                  disabled={isDeletingBook || isSaving || isSavingDraft || isSubmittingForReview}
                   className="inline-flex items-center justify-center gap-2 rounded-xl border border-error/30 px-5 py-3 text-sm font-medium text-error transition hover:bg-error/10 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Trash2 size={17} />
-                  Delete book
+                  {isDeletingBook ? 'Deleting book…' : 'Delete book'}
                 </button>
 
                 <button
@@ -1332,6 +1327,7 @@ function PublisherBookDetailsPage() {
                   disabled={
                     isSaving ||
                     isSavingDraft ||
+                    isDeletingBook ||
                     isSubmittingForReview ||
                     !canSubmitForVerification
                   }

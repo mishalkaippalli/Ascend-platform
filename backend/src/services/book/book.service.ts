@@ -1,12 +1,17 @@
 import slugify from 'slugify';
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 
 import type { ICreateBookDTO, IUpdateBookDTO } from '../../dtos/book.dto';
 import type { IPublisherRepository } from '../../interfaces/repository/IPublisherRepository';
 import type { IBookChapterRepository } from '../../interfaces/repository/IBookChapterRepository';
-import type { IBookService } from '../../interfaces/service/book/IBookService';
+import type {
+  IBookService,
+  IDeleteBookResult,
+} from '../../interfaces/service/book/IBookService';
+import type { IStorageCleanupTaskRepository } from '../../interfaces/repository/storage/IStorageCleanupTaskRepository';
 
 import { BookStatus } from '../../types/book.types';
+import { StorageCleanupReason } from '../../types/storage.types';
 import { PublisherVerificationStatus } from '../../types/publisher.types';
 
 import { BadRequestError } from '../../errors/bad-request.error';
@@ -53,7 +58,95 @@ export class BookService implements IBookService {
     private readonly _storageService: IStorageService,
     private readonly _bookChapterRepository: IBookChapterRepository,
     private readonly _categoryRepository: ICategoryRepository,
+    private readonly _storageCleanupTaskRepository: IStorageCleanupTaskRepository,
   ) {}
+
+  async deleteBook(
+    userId: Types.ObjectId,
+    bookId: Types.ObjectId,
+  ): Promise<IDeleteBookResult> {
+    const publisher = await this._publisherRepository.findByUserId(userId);
+    if (!publisher) {
+      throw new NotFoundError('Publisher profile not found.');
+    }
+    if (publisher.verification.status !== PublisherVerificationStatus.APPROVED) {
+      throw new ForbiddenError(
+        'Your publisher account must be approved before deleting books.',
+      );
+    }
+
+    const allowedStatuses = [BookStatus.DRAFT, BookStatus.REJECTED];
+    const session = await mongoose.startSession();
+    try {
+      return await session.withTransaction(async (): Promise<IDeleteBookResult> => {
+        const book = await this._bookRepository.findByIdAndPublisherId(
+          bookId,
+          publisher._id,
+          session,
+        );
+        if (!book) {
+          throw new NotFoundError('Book not found.');
+        }
+        if (!allowedStatuses.includes(book.status)) {
+          throw new ForbiddenError(
+            'Books can only be deleted while in draft or rejected status.',
+          );
+        }
+
+        const chapters = await this._bookChapterRepository.findByBookId(
+          bookId,
+          session,
+        );
+        const keys = new Set(
+          [
+            book.coverImage?.key,
+            book.promotionalVideo?.key,
+            book.audioPreview?.key,
+            ...chapters.flatMap((chapter) => [
+              chapter.media?.audio?.key,
+              chapter.media?.video?.key,
+            ]),
+          ].filter((key): key is string => key !== undefined),
+        );
+        const expectedPrefix = `publishers/${publisher._id}/books/${bookId}/`;
+        const cleanupTasks = Array.from(keys, (key) => {
+          if (
+            typeof key !== 'string' ||
+            !key.startsWith(expectedPrefix) ||
+            key.length === expectedPrefix.length
+          ) {
+            throw new BadRequestError('Book contains an invalid media storage key.');
+          }
+          return { bookId, key, reason: StorageCleanupReason.BOOK_DELETED };
+        });
+
+        if (cleanupTasks.length > 0) {
+          await this._storageCleanupTaskRepository.createMany(cleanupTasks, session);
+        }
+        const deletedChapterCount = await this._bookChapterRepository.deleteByBookId(
+          bookId,
+          session,
+        );
+        const deletedBook = await this._bookRepository.deleteByIdAndPublisherId(
+          bookId,
+          publisher._id,
+          allowedStatuses,
+          session,
+        );
+        if (!deletedBook) {
+          throw new NotFoundError('Book not found.');
+        }
+
+        return {
+          bookId: bookId.toString(),
+          deletedChapterCount,
+          mediaCleanup: cleanupTasks.length > 0 ? 'scheduled' : 'not_required',
+        };
+      });
+    } finally {
+      await session.endSession();
+    }
+  }
 
   async createBook(
     userId: Types.ObjectId,
@@ -942,7 +1035,14 @@ export class BookService implements IBookService {
       rejectionReason: undefined,
     });
 
-    return await book.save();
+    try {
+      return await book.save();
+    } catch (error) {
+      if (error instanceof mongoose.Error.DocumentNotFoundError) {
+        throw new NotFoundError('Book not found.');
+      }
+      throw error;
+    }
   }
 
   async getPublisherBooks(

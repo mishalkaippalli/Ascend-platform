@@ -25,12 +25,30 @@ export class BookChapterRepository
     super(BookChapter);
   }
 
+  async create(
+    data: Partial<IBookChapter>,
+    session?: ClientSession,
+  ): Promise<BookChapterDocument> {
+    return session ? new BookChapter(data).save({ session }) : super.create(data);
+  }
+
   async findByBookId(
     bookId: Types.ObjectId,
+    session?: ClientSession,
   ): Promise<BookChapterDocument[]> {
-    return BookChapter.find({ bookId })
-      .sort({ chapterNumber: 1 })
-      .exec();
+    const query = BookChapter.find({ bookId }).sort({ chapterNumber: 1 });
+    if (session) {
+      query.session(session);
+    }
+    return query.exec();
+  }
+
+  async deleteByBookId(
+    bookId: Types.ObjectId,
+    session: ClientSession,
+  ): Promise<number> {
+    const result = await BookChapter.deleteMany({ bookId }, { session }).exec();
+    return result.deletedCount;
   }
 
   async findByBookIdAndChapterNumber(

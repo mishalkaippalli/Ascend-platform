@@ -1,4 +1,5 @@
 import mongoose, { Types } from 'mongoose';
+import type { ClientSession } from 'mongoose';
 
 import { randomUUID } from 'node:crypto';
 
@@ -72,6 +73,7 @@ export class BookChapterService implements IBookChapterService {
   private async getEditableBook(
     userId: Types.ObjectId,
     bookId: Types.ObjectId,
+    session?: ClientSession,
   ): Promise<BookDocument> {
     const publisher = await this._publisherRepository.findByUserId(userId);
 
@@ -90,6 +92,7 @@ export class BookChapterService implements IBookChapterService {
     const book = await this._bookRepository.findByIdAndPublisherId(
       bookId,
       publisher._id,
+      session,
     );
 
     if (!book) {
@@ -154,34 +157,37 @@ export class BookChapterService implements IBookChapterService {
     bookId: Types.ObjectId,
     data: ICreateBookChapterDTO,
   ): Promise<BookChapterDocument> {
-    const book = await this.getEditableBook(userId, bookId);
-
-    const existingChapter =
-      await this._bookChapterRepository.findByBookIdAndChapterNumber(
-        book._id,
-        data.chapterNumber,
-      );
-
-    if (existingChapter) {
-      throw new BadRequestError(
-        `Chapter ${data.chapterNumber} already exists.`,
-      );
-    }
-
-    let chapter: BookChapterDocument;
-
+    const session = await mongoose.startSession();
     try {
-      chapter = await this._bookChapterRepository.create({
-        bookId: book._id,
-        chapterNumber: data.chapterNumber,
-        title: data.title,
-        ...(data.summary !== undefined
-          ? { summary: data.summary }
-          : {}),
-        readingContent: data.readingContent,
+      return await session.withTransaction(async () => {
+        const book = await this.getEditableBook(userId, bookId, session);
+        const existingChapter =
+          await this._bookChapterRepository.findByBookIdAndChapterNumber(
+            book._id,
+            data.chapterNumber,
+            session,
+          );
+        if (existingChapter) {
+          throw new BadRequestError(
+            `Chapter ${data.chapterNumber} already exists.`,
+          );
+        }
+
+        const chapter = await this._bookChapterRepository.create(
+          {
+            bookId: book._id,
+            chapterNumber: data.chapterNumber,
+            title: data.title,
+            ...(data.summary !== undefined ? { summary: data.summary } : {}),
+            readingContent: data.readingContent,
+          },
+          session,
+        );
+        // The parent document retains the session from getEditableBook.
+        await this.updateBookContentMetadata(book, true);
+        return chapter;
       });
     } catch (error) {
-
       if (
         typeof error === 'object' &&
         error !== null &&
@@ -194,12 +200,9 @@ export class BookChapterService implements IBookChapterService {
       }
 
       throw error;
+    } finally {
+      await session.endSession();
     }
-
-    // Update the book's chapter count and RAG-related metadata.
-    await this.updateBookContentMetadata(book, true);
-
-    return chapter;
   }
 
   // Updates an existing chapter.

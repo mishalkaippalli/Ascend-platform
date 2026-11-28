@@ -48,3 +48,13 @@ export interface SubmitBookResponse {
     submissionCount: number
   }
 }
+
+export interface DeleteBookResponse {
+  success: boolean
+  message: string
+  data: {
+    bookId: string
+    deletedChapterCount: number
+    mediaCleanup: 'scheduled' | 'not_required'
+  }
+}

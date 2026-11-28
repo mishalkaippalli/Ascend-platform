@@ -39,6 +39,13 @@ export interface IBookRepository extends IBaseRepository<
     options: IFindPublisherBooksOptions,
   ): Promise<IPaginatedBooksResult>;
 
+  deleteByIdAndPublisherId(
+    bookId: Types.ObjectId,
+    publisherId: Types.ObjectId,
+    allowedStatuses: readonly BookStatus[],
+    session: ClientSession,
+  ): Promise<BookDocument | null>;
+
   decrementChapterCountAndInvalidateChatbot(
     bookId: Types.ObjectId,
     publisherId: Types.ObjectId,

@@ -14,9 +14,20 @@ export interface IBookChapterRepository
     Partial<IBookChapter>
   >
 {
+  create(
+    data: Partial<IBookChapter>,
+    session?: ClientSession,
+  ): Promise<BookChapterDocument>;
+
   findByBookId(
     bookId: Types.ObjectId,
+    session?: ClientSession,
   ): Promise<BookChapterDocument[]>;
+
+  deleteByBookId(
+    bookId: Types.ObjectId,
+    session: ClientSession,
+  ): Promise<number>;
 
   findByBookIdAndChapterNumber(
     bookId: Types.ObjectId,

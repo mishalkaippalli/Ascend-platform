@@ -75,6 +75,29 @@ export class BookController {
     );
   }
 
+  async deleteBook(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      throw new UnauthorizedError('Authentication required');
+    }
+
+    const { bookId } = req.params;
+    if (typeof bookId !== 'string' || !Types.ObjectId.isValid(bookId)) {
+      throw new BadRequestError('Invalid book ID.');
+    }
+
+    const result = await this._bookService.deleteBook(
+      new Types.ObjectId(req.user.id),
+      new Types.ObjectId(bookId),
+    );
+
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Book deleted successfully.',
+      result,
+    );
+  }
+
   async generateAssetUploadUrl(req: Request, res: Response): Promise<void> {
     if (!req.user) {
       throw new UnauthorizedError('Authentication required');

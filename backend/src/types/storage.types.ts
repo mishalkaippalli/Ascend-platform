@@ -7,5 +7,6 @@ export enum StorageCleanupStatus {
 
 export enum StorageCleanupReason {
   CHAPTER_DELETED = 'chapter_deleted',
+  BOOK_DELETED = 'book_deleted',
   ASSET_REPLACED = 'asset_replaced',
 }

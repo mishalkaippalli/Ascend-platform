@@ -32,6 +32,13 @@ router.patch(
   bookController.updateBook.bind(bookController),
 );
 
+router.delete(
+  '/:bookId',
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.PUBLISHER),
+  bookController.deleteBook.bind(bookController),
+);
+
 router.post(
   '/:bookId/assets/upload-url',
   authenticateMiddleware.execute.bind(authenticateMiddleware),
