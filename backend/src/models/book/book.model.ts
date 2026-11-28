@@ -6,35 +6,33 @@ import {
   ChatbotIndexingStatus,
 } from '../../types/book.types';
 
+interface IBookCoverAsset {
+  key: string;
+}
+
+interface IBookPromotionalAsset {
+  key: string;
+  durationSeconds: number;
+}
+
 export interface IBook {
   publisherId: Types.ObjectId;
 
   title: string;
   slug: string;
   description: string;
-  authors: string[];
+  authorIds: Types.ObjectId[];
 
   // Book cover displayed as the thumbnail.
-  coverImage?: {
-    publicId: string;
-    url: string;
-  };
+  coverImage?: IBookCoverAsset;
 
   // Promotional video introducing the entire book.
-  promotionalVideo?: {
-    publicId: string;
-    url: string;
-    durationSeconds: number;
-  };
+  promotionalVideo?: IBookPromotionalAsset;
 
   // Promotional audio sample for readers.
-  audioPreview?: {
-    publicId: string;
-    url: string;
-    durationSeconds: number;
-  };
+  audioPreview?: IBookPromotionalAsset;
 
-  previewText?: string;
+  previewText: string;
 
   categoryIds: Types.ObjectId[];
 
@@ -72,6 +70,37 @@ export interface IBook {
   updatedAt: Date;
 }
 
+const bookCoverAssetSchema = new Schema<IBookCoverAsset>(
+  {
+    key: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+  },
+  { _id: false },
+);
+
+const bookPromotionalAssetSchema = new Schema<IBookPromotionalAsset>(
+  {
+    key: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    durationSeconds: {
+      type: Number,
+      required: true,
+      min: 1,
+      validate: {
+        validator: Number.isInteger,
+        message: 'Duration must be a positive integer.',
+      },
+    },
+  },
+  { _id: false },
+);
+
 const bookSchema = new Schema<IBook>(
   {
     publisherId: {
@@ -100,68 +129,39 @@ const bookSchema = new Schema<IBook>(
       trim: true,
     },
 
-    authors: {
-      type: [String],
-      required: true,
-      validate: {
-        validator: (authors: string[]) =>
-          authors.length > 0 &&
-          authors.every((author) => author.trim().length > 0),
-        message: 'A book must have at least one valid author.',
+  authorIds: {
+    type: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: 'Author',
       },
+    ],
+    required: true,
+    validate: {
+      validator: (authorIds: Types.ObjectId[]) =>
+        authorIds.length > 0,
+      message: 'A book must have at least one author.',
     },
+  },
 
-    coverImage: {
-      publicId: {
-        type: String,
-        trim: true,
-      },
-      url: {
-        type: String,
-        trim: true,
-      },
-    },
+  coverImage: {
+    type: bookCoverAssetSchema,
+    required: false,
+  },
 
-    promotionalVideo: {
-      publicId: {
-        type: String,
-        trim: true,
-      },
-      url: {
-        type: String,
-        trim: true,
-      },
-      durationSeconds: {
-        type: Number,
-        min: 0,
-        validate: {
-          validator: Number.isInteger,
-          message: 'Video duration must be an integer.',
-        },
-      },
-    },
+  promotionalVideo: {
+    type: bookPromotionalAssetSchema,
+    required: false,
+  },
 
-    audioPreview: {
-      publicId: {
-        type: String,
-        trim: true,
-      },
-      url: {
-        type: String,
-        trim: true,
-      },
-      durationSeconds: {
-        type: Number,
-        min: 0,
-        validate: {
-          validator: Number.isInteger,
-          message: 'Audio duration must be an integer.',
-        },
-      },
-    },
+  audioPreview: {
+    type: bookPromotionalAssetSchema,
+    required: false,
+  },
 
     previewText: {
       type: String,
+      required: true,
       trim: true,
     },
 

@@ -17,3 +17,18 @@ export const validate = (schema: ZodType) => {
     next();
   };
 };
+
+export const validateQuery = (schema: ZodType) => {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const result = schema.safeParse(req.query);
+
+    if (!result.success) {
+      next(new BadRequestError('Invalid query parameters'));
+      return;
+    }
+
+    res.locals.validatedQuery = result.data;
+
+    next();
+  };
+};

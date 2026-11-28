@@ -1,13 +1,54 @@
 import { Types } from 'mongoose';
+import type { ClientSession } from 'mongoose';
 
 import { IBaseRepository } from './IBaseRepository';
 import { BookDocument, IBook } from '../../models/book/book.model';
+import type { BookStatus } from '../../types/book.types';
 
-export interface IBookRepository
-  extends IBaseRepository<IBook, Partial<IBook>, Partial<IBook>> {
+export interface IFindPublisherBooksOptions {
+  page: number;
+  limit: number;
+  status?: BookStatus;
+  search?: string;
+  sortBy: 'createdAt' | 'updatedAt';
+  sortOrder: 'asc' | 'desc';
+}
+
+export interface IPaginatedBooksResult {
+  books: BookDocument[];
+  total: number;
+}
+
+export interface IBookRepository extends IBaseRepository<
+  IBook,
+  Partial<IBook>,
+  Partial<IBook>
+> {
   findBySlug(slug: string): Promise<BookDocument | null>;
 
-  findByPublisherId(
+  findByPublisherId(publisherId: Types.ObjectId): Promise<BookDocument[]>;
+
+  findByIdAndPublisherId(
+    bookId: Types.ObjectId,
     publisherId: Types.ObjectId,
-  ): Promise<BookDocument[]>;
+    session?: ClientSession,
+  ): Promise<BookDocument | null>;
+
+  findByPublisherIdPaginated(
+    publisherId: Types.ObjectId,
+    options: IFindPublisherBooksOptions,
+  ): Promise<IPaginatedBooksResult>;
+
+  deleteByIdAndPublisherId(
+    bookId: Types.ObjectId,
+    publisherId: Types.ObjectId,
+    allowedStatuses: readonly BookStatus[],
+    session: ClientSession,
+  ): Promise<BookDocument | null>;
+
+  decrementChapterCountAndInvalidateChatbot(
+    bookId: Types.ObjectId,
+    publisherId: Types.ObjectId,
+    session: ClientSession,
+  ): Promise<BookDocument | null>;
 }

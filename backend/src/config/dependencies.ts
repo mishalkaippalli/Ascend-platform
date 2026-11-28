@@ -40,7 +40,7 @@ import { IBookChapterService } from '../interfaces/service/book/IBookChapterServ
 import { BookChapterService } from '../services/book/book-chapter.service';
 import { BookChapterController } from '../controllers/book-chapter.controller';
 
-import { CategoryRepository} from '../repositories/category/category.repository';
+import { CategoryRepository } from '../repositories/category/category.repository';
 import { ICategoryRepository } from '../interfaces/repository/ICategoryRepository';
 
 import { CategoryService } from '../services/category/category.service';
@@ -48,123 +48,164 @@ import { ICategoryService } from '../interfaces/service/category/ICategoryServic
 
 import { CategoryController } from '../controllers/category.controller';
 
+import { AuthorRepository } from '../repositories/author.repository';
+import { AuthorService } from '../services/publisher/author.service';
 
+import { IAuthorRepository } from '../interfaces/repository/IAuthorRepository';
+import { IAuthorService } from '../interfaces/service/publisher/IAuthorService';
+import { AuthorController } from '../controllers/author.controller';
+
+import { s3Client, s3BucketName, publicAssetBaseUrl } from './s3';
+import { S3StorageService } from '../services/storage/S3StorageService';
+import { IStorageService } from '../interfaces/service/storage/IStorageService';
+
+
+import { StorageCleanupTaskRepository } from '../repositories/storage/storage-cleanup-task.repository';
+
+import type {
+  IStorageCleanupTaskRepository,
+} from '../interfaces/repository/storage/IStorageCleanupTaskRepository';
+
+import { StorageCleanupService } from '../services/storage/storage-cleanup.service';
+
+import type {
+  IStorageCleanupService,
+} from '../interfaces/service/storage/IStorageCleanupService';
+
+import { StorageCleanupCron } from '../cron/storage-cleanup.cron';
 // --------------------------------------------------
 // Repositories
 // --------------------------------------------------
 
-const userRepository: IUserRepository =
-  new UserRepository();
+const userRepository: IUserRepository = new UserRepository();
 
-const publisherRepository: IPublisherRepository =
-  new PublisherRepository();
+const publisherRepository: IPublisherRepository = new PublisherRepository();
 
-const refreshSessionRepository =
-  new RefreshSessionRepository();
+const refreshSessionRepository = new RefreshSessionRepository();
 
-const bookChapterRepository: IBookChapterRepository =  
+const bookChapterRepository: IBookChapterRepository =
   new BookChapterRepository();
 
-const bookRepository: IBookRepository = 
-  new BookRepository();
+const bookRepository: IBookRepository = new BookRepository();
 
-const categoryRepository: ICategoryRepository = 
-  new CategoryRepository();
+const categoryRepository: ICategoryRepository = new CategoryRepository();
+
+const authorRepository: IAuthorRepository = new AuthorRepository();
+
+const storageCleanupTaskRepository: IStorageCleanupTaskRepository =
+  new StorageCleanupTaskRepository();
 
 // --------------------------------------------------
 // Shared services / infrastructure
 // --------------------------------------------------
 
-const passwordHasher =
-  new Argon2PasswordHasher();
+const passwordHasher = new Argon2PasswordHasher();
 
-const otpService =
-  new RedisOtpService();
+const otpService = new RedisOtpService();
 
-const emailService =
-  new NodemailerEmailService();
+const emailService = new NodemailerEmailService();
 
-const tokenService =
-  new JwtTokenService();
+const tokenService = new JwtTokenService();
 
-const refreshTokenHasher =
-  new Sha256RefreshTokenHasher();
+const refreshTokenHasher = new Sha256RefreshTokenHasher();
 
-const passwordResetTokenService =
-  new RedisPasswordResetTokenService();
+const passwordResetTokenService = new RedisPasswordResetTokenService();
+
+const storageService: IStorageService = new S3StorageService(
+  s3Client,
+  s3BucketName,
+  publicAssetBaseUrl
+);
+
 
 
 // --------------------------------------------------
 // Application services
 // --------------------------------------------------
 
-const userService =
-  new UserService(userRepository);
+const userService = new UserService(userRepository);
 
-const authService =
-  new AuthService(
-    userRepository,
-    passwordHasher,
-    otpService,
-    emailService,
-    tokenService,
-    refreshSessionRepository,
-    refreshTokenHasher,
-    passwordResetTokenService,
-  );
+const authService = new AuthService(
+  userRepository,
+  passwordHasher,
+  otpService,
+  emailService,
+  tokenService,
+  refreshSessionRepository,
+  refreshTokenHasher,
+  passwordResetTokenService,
+);
 
-const publisherService: IPublisherService =
-  new PublisherService(
-    userRepository,
-    publisherRepository,
-    passwordHasher,
-    otpService,
-    emailService,
-  );
+const publisherService: IPublisherService = new PublisherService(
+  userRepository,
+  publisherRepository,
+  passwordHasher,
+  otpService,
+  emailService,
+);
 
-const bookChapterService: IBookChapterService =
-  new BookChapterService(bookChapterRepository);
+const bookChapterService: IBookChapterService = new BookChapterService(
+  bookChapterRepository,
+  bookRepository,
+  publisherRepository,
+  storageCleanupTaskRepository,
+  storageService
+);
 
 const bookService: IBookService = new BookService(
   bookRepository,
   publisherRepository,
+  authorRepository,
+  storageService,
+  bookChapterRepository,
+  categoryRepository,
+  storageCleanupTaskRepository,
 );
 
-const categoryService: ICategoryService = 
-  new CategoryService(categoryRepository);
+const categoryService: ICategoryService = new CategoryService(
+  categoryRepository,
+);
+
+const authorService: IAuthorService = new AuthorService(
+  authorRepository,
+  publisherRepository,
+);
+
+const storageCleanupService: IStorageCleanupService =
+  new StorageCleanupService(
+    storageCleanupTaskRepository,
+    storageService,
+  );
+
+export const storageCleanupCron = new StorageCleanupCron(
+  storageCleanupService,
+);
 // --------------------------------------------------
 // Controllers
 // --------------------------------------------------
 
-export const authController =
-  new AuthController(authService);
+export const authController = new AuthController(authService);
 
-export const userController =
-  new UserController(userService);
+export const userController = new UserController(userService);
 
-  export const publisherController =
-  new PublisherController(publisherService);
+export const publisherController = new PublisherController(publisherService);
 
-  export const bookChapterController =
-  new BookChapterController(bookChapterService);
+export const bookChapterController = new BookChapterController(
+  bookChapterService,
+);
 
-  export const bookController = 
-  new BookController(bookService);
+export const bookController = new BookController(bookService);
 
-  export const categoryController = 
-  new CategoryController(categoryService);
+export const categoryController = new CategoryController(categoryService);
+
+export const authorController = new AuthorController(authorService);
 
 // --------------------------------------------------
 // Middleware
 // --------------------------------------------------
 
-const authenticateMiddleware =
-  new AuthenticateMiddleware(tokenService);
+const authenticateMiddleware = new AuthenticateMiddleware(tokenService);
 
-const authorizationMiddleware =
-  new AuthorizationMiddleware();
+const authorizationMiddleware = new AuthorizationMiddleware();
 
-export {
-  authenticateMiddleware,
-  authorizationMiddleware,
-};
+export { authenticateMiddleware, authorizationMiddleware };
