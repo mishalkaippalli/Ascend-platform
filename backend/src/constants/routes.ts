@@ -1,5 +1,5 @@
 export const ROUTES = {
-  AUTH: {
-    REGISTER: '/register',
+  BOOKS: {
+    BASE: '/api/books',
   },
-};
+} as const;

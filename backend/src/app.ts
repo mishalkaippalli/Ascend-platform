@@ -1,3 +1,4 @@
+import { ROUTES } from './constants/routes';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
@@ -26,8 +27,8 @@ app.use(cookieParser());
 
 // Public and resource routes
 app.use('/api/auth', authRoutes);
-app.use('/api/books', bookRoutes);
-app.use('/api/books', bookChapterRoutes);
+app.use(ROUTES.BOOKS.BASE, bookRoutes);
+app.use(ROUTES.BOOKS.BASE, bookChapterRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/publishers', publisherRoutes);
