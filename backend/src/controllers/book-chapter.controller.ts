@@ -1,3 +1,4 @@
+import { AUTH_MESSAGES, BOOK_CHAPTER_MESSAGES, BOOK_MESSAGES } from '../constants/messages';
 import { Request, Response } from 'express';
 import { Types } from 'mongoose';
 
@@ -20,7 +21,7 @@ function parseBookId(bookId: unknown): Types.ObjectId {
     typeof bookId !== 'string' ||
     !Types.ObjectId.isValid(bookId)
   ) {
-    throw new BadRequestError('Invalid book ID.');
+    throw new BadRequestError(BOOK_MESSAGES.INVALID_ID);
   }
 
   return new Types.ObjectId(bookId);
@@ -33,7 +34,7 @@ export class BookChapterController {
 
   async createChapter(req: Request, res: Response): Promise<void> {
     if (!req.user) {
-      throw new UnauthorizedError('Authentication required');
+      throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
     }
 
     const userId = new Types.ObjectId(req.user.id);
@@ -55,7 +56,7 @@ export class BookChapterController {
 
   async updateChapter(req: Request, res: Response): Promise<void> {
     if (!req.user) {
-      throw new UnauthorizedError('Authentication required');
+      throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
     }
 
     const userId = new Types.ObjectId(req.user.id);
@@ -64,7 +65,7 @@ export class BookChapterController {
     const chapterNumber = Number(req.params.chapterNumber);
 
     if (!Number.isInteger(chapterNumber) || chapterNumber < 1) {
-      throw new BadRequestError('Invalid chapter number.');
+      throw new BadRequestError(BOOK_CHAPTER_MESSAGES.INVALID_NUMBER);
     }
 
     const chapter = await this._bookChapterService.updateChapter(
@@ -85,7 +86,7 @@ export class BookChapterController {
   // Delete a chapter belonging to the publisher's book.
   async deleteChapter(req: Request, res: Response): Promise<void> {
     if (!req.user) {
-      throw new UnauthorizedError('Authentication required');
+      throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
     }
 
     const userId = new Types.ObjectId(req.user.id);
@@ -94,7 +95,7 @@ export class BookChapterController {
     const chapterNumber = Number(req.params.chapterNumber);
 
     if (!Number.isInteger(chapterNumber) || chapterNumber < 1) {
-      throw new BadRequestError('Invalid chapter number.');
+      throw new BadRequestError(BOOK_CHAPTER_MESSAGES.INVALID_NUMBER);
     }
 
     const result = await this._bookChapterService.deleteChapter(
@@ -116,7 +117,7 @@ export class BookChapterController {
     res: Response,
   ): Promise<void> {
     if (!req.user) {
-      throw new UnauthorizedError('Authentication required');
+      throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
     }
 
     const userId = new Types.ObjectId(req.user.id);
@@ -141,7 +142,7 @@ export class BookChapterController {
     res: Response,
   ): Promise<void> {
     if (!req.user) {
-      throw new UnauthorizedError('Authentication required');
+      throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
     }
 
     const userId = new Types.ObjectId(req.user.id);
@@ -153,7 +154,7 @@ export class BookChapterController {
       !Number.isInteger(parsedChapterNumber) ||
       parsedChapterNumber < 1
     ) {
-      throw new BadRequestError('Invalid chapter number.');
+      throw new BadRequestError(BOOK_CHAPTER_MESSAGES.INVALID_NUMBER);
     }
 
     const chapter =
@@ -176,7 +177,7 @@ export class BookChapterController {
     res: Response,
   ): Promise<void> {
     if (!req.user) {
-      throw new UnauthorizedError('Authentication required');
+      throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
     }
 
     const userId = new Types.ObjectId(req.user.id);
@@ -184,7 +185,7 @@ export class BookChapterController {
     const chapterNumber = Number(req.params.chapterNumber);
 
     if (!Number.isInteger(chapterNumber) || chapterNumber < 1) {
-      throw new BadRequestError('Invalid chapter number.');
+      throw new BadRequestError(BOOK_CHAPTER_MESSAGES.INVALID_NUMBER);
     }
 
     const result =
@@ -208,7 +209,7 @@ export class BookChapterController {
     res: Response,
   ): Promise<void> {
     if (!req.user) {
-      throw new UnauthorizedError('Authentication required');
+      throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
     }
 
     const userId = new Types.ObjectId(req.user.id);
@@ -216,7 +217,7 @@ export class BookChapterController {
     const chapterNumber = Number(req.params.chapterNumber);
 
     if (!Number.isInteger(chapterNumber) || chapterNumber < 1) {
-      throw new BadRequestError('Invalid chapter number.');
+      throw new BadRequestError(BOOK_CHAPTER_MESSAGES.INVALID_NUMBER);
     }
 
     const chapter =

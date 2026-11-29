@@ -1,3 +1,4 @@
+import { ROUTES } from '../constants/routes';
 import { Router } from 'express';
 import { validate } from '../middlewares/validate.middleware';
 import { publisherSignupSchema } from '../validators/publisher.validator';
@@ -15,27 +16,27 @@ const router = Router();
 
 // Publisher registration
 router.post(
-  '/signup',
+  ROUTES.PUBLISHERS.SIGNUP,
   validate(publisherSignupSchema),
   publisherController.signup.bind(publisherController),
 );
 
 router.get(
-  '/me/verification',
+  ROUTES.PUBLISHERS.MY_VERIFICATION,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   publisherController.getMyVerificationStatus.bind(publisherController),
 );
 
 router.get(
-  '/me',
+  ROUTES.PUBLISHERS.ME,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   publisherController.getMyProfile.bind(publisherController),
 );
 
 router.get(
-  '/me/books',
+  ROUTES.PUBLISHERS.MY_BOOKS,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   validateQuery(publisherBooksQuerySchema),
@@ -43,7 +44,7 @@ router.get(
 );
 
 router.get(
-  '/me/books/:bookId',
+  ROUTES.PUBLISHERS.MY_BOOK_BY_ID,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   bookController.getPublisherBookDetails.bind(bookController),

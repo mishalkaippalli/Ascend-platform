@@ -1,3 +1,4 @@
+import { AUTH_MESSAGES, USER_MESSAGES } from '../../constants/messages';
 import { IUserRepository } from '../../interfaces/repository/IUserRepository';
 import { randomUUID } from 'crypto';
 import {
@@ -47,7 +48,7 @@ export class AuthService implements IAuthService {
     const existingUser = await this._userRepository.findByEmail(normalizedEmail);
 
     if (existingUser) {
-      throw new ConflictError('An account with this email already exists');
+      throw new ConflictError(AUTH_MESSAGES.EMAIL_ALREADY_REGISTERED);
     }
 
     const hashedPassword = await this._passwordHasher.hash(input.password);
@@ -75,7 +76,7 @@ export class AuthService implements IAuthService {
     const user = await this._userRepository.findByEmail(normalizedEmail);
 
     if (!user) {
-      throw new NotFoundError('User not found');
+      throw new NotFoundError(USER_MESSAGES.NOT_FOUND);
     }
 
     const isValid = await this._otpService.verify(
@@ -85,7 +86,7 @@ export class AuthService implements IAuthService {
     );
 
     if (!isValid) {
-      throw new BadRequestError('Invalid or expired OTP');
+      throw new BadRequestError(AUTH_MESSAGES.INVALID_OR_EXPIRED_OTP);
     }
 
     await this._userRepository.updateEmailVerification(user._id, true);
@@ -97,7 +98,7 @@ export class AuthService implements IAuthService {
     const user = await this._userRepository.findByEmail(normalizedEmail, true);
 
     if (!user) {
-      throw new UnauthorizedError('Invalid email or password');
+      throw new UnauthorizedError(AUTH_MESSAGES.INVALID_CREDENTIALS);
     }
 
     if (!user.isActive) {
@@ -114,7 +115,7 @@ export class AuthService implements IAuthService {
     );
 
     if (!isPasswordValid) {
-      throw new UnauthorizedError('Invalid email or password');
+      throw new UnauthorizedError(AUTH_MESSAGES.INVALID_CREDENTIALS);
     }
 
     const accessToken = this._tokenService.generateAccessToken({
@@ -159,7 +160,7 @@ export class AuthService implements IAuthService {
     const user = await this._userRepository.findByEmail(normalizedEmail);
 
     if (!user) {
-      throw new NotFoundError('User not found');
+      throw new NotFoundError(USER_MESSAGES.NOT_FOUND);
     }
 
     if (
@@ -201,7 +202,7 @@ export class AuthService implements IAuthService {
     );
     
     if (!session) {
-      throw new UnauthorizedError('Invalid refresh token');
+      throw new UnauthorizedError(AUTH_MESSAGES.INVALID_REFRESH_TOKEN);
     }
 
     if (session.revokedAt) {
@@ -213,7 +214,7 @@ export class AuthService implements IAuthService {
     }
        
     if (!this._refreshTokenHasher.verify(refreshToken, session.tokenHash)) {
-      throw new UnauthorizedError('Invalid refresh token');
+      throw new UnauthorizedError(AUTH_MESSAGES.INVALID_REFRESH_TOKEN);
     }
 
     const user = await this._userRepository.findById(
@@ -221,7 +222,7 @@ export class AuthService implements IAuthService {
     );
 
     if (!user) {
-      throw new UnauthorizedError('User not found');
+      throw new UnauthorizedError(USER_MESSAGES.NOT_FOUND);
     }
 
     const newTokenId = randomUUID();
@@ -305,7 +306,7 @@ export class AuthService implements IAuthService {
       await this._userRepository.findByEmail(normalizedEmail);
 
     if (!user) {
-      throw new UnauthorizedError('Invalid or expired OTP');
+      throw new UnauthorizedError(AUTH_MESSAGES.INVALID_OR_EXPIRED_OTP);
     }
 
     const isValid =
@@ -316,7 +317,7 @@ export class AuthService implements IAuthService {
       );
 
     if (!isValid) {
-      throw new UnauthorizedError('Invalid or expired OTP');
+      throw new UnauthorizedError(AUTH_MESSAGES.INVALID_OR_EXPIRED_OTP);
     }
 
     const resetToken =
@@ -345,7 +346,7 @@ export class AuthService implements IAuthService {
       );
 
     if (!user) {
-      throw new NotFoundError('User not found');
+      throw new NotFoundError(USER_MESSAGES.NOT_FOUND);
     }
 
     await this._refreshSessionRepository.revokeAllByUserId(

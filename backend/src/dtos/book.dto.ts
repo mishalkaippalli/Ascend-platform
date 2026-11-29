@@ -1,3 +1,5 @@
+import type { BookStatus } from '../types/book.types';
+
 export interface ICreateBookDTO {
   title: string;
   description: string;
@@ -24,4 +26,20 @@ export interface IUpdateBookDTO {
 
   language?: string;
   previewText?: string;
+}
+
+export interface ICreateBookResponseDTO {
+  id: string;
+  title: string;
+  slug: string;
+  status: BookStatus;
+}
+
+export interface IUpdateBookResponseDTO extends ICreateBookResponseDTO {
+  updatedAt: Date;
+}
+
+export interface ISubmitBookResponseDTO extends ICreateBookResponseDTO {
+  submittedAt: Date | undefined;
+  submissionCount: number;
 }

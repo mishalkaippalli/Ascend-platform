@@ -32,7 +32,12 @@ export interface IPublisherBookListItemDTO {
 // Represents the result returned by BookService.
 export interface IGetPublisherBooksResultDTO {
   books: IPublisherBookListItemDTO[];
-  total: number;
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 }
 
 export interface IPublisherBookDetailsDTO {

@@ -1,3 +1,4 @@
+import { VALIDATION_MESSAGES } from '../constants/messages';
 import { z } from 'zod';
 
 export const publisherSignupSchema = z
@@ -6,17 +7,17 @@ export const publisherSignupSchema = z
       .string()
       .trim()
       .min(2, 'Name must be at least 2 characters')
-      .max(50, 'Name must not exceed 50 characters'),
+      .max(50, VALIDATION_MESSAGES.NAME_MAX_LENGTH),
 
     email: z
       .string()
       .trim()
-      .email('Please provide a valid email address'),
+      .email(VALIDATION_MESSAGES.EMAIL_REQUIRED_FORMAT),
 
     password: z
       .string()
-      .min(8, 'Password must be at least 8 characters')
-      .max(128, 'Password must not exceed 128 characters'),
+      .min(8, VALIDATION_MESSAGES.PASSWORD_MIN_LENGTH)
+      .max(128, VALIDATION_MESSAGES.PASSWORD_MAX_LENGTH),
 
     publisherType: z.enum(['individual', 'organization']),
 

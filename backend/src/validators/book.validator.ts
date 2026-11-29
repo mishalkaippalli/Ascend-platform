@@ -1,3 +1,4 @@
+import { AUTHOR_MESSAGES, VALIDATION_MESSAGES } from '../constants/messages';
 import { z } from 'zod';
 
 export const createBookSchema = z.object({
@@ -6,23 +7,23 @@ export const createBookSchema = z.object({
 
   authorIds: z
     .array(
-      z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid author ID'),
+      z.string().regex(/^[0-9a-fA-F]{24}$/, AUTHOR_MESSAGES.INVALID_ID),
     )
-    .min(1, 'At least one author is required')
+    .min(1, VALIDATION_MESSAGES.BOOK_AUTHOR_REQUIRED)
     .refine(
       (ids) => new Set(ids).size === ids.length,
-      'Duplicate authors are not allowed',
+      VALIDATION_MESSAGES.BOOK_DUPLICATE_AUTHORS,
     ),
 
   // Validate category IDs just like author IDs.
   categoryIds: z
     .array(
-      z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid category ID'),
+      z.string().regex(/^[0-9a-fA-F]{24}$/, VALIDATION_MESSAGES.INVALID_CATEGORY_ID),
     )
-    .min(1, 'At least one category is required')
+    .min(1, VALIDATION_MESSAGES.BOOK_CATEGORY_REQUIRED)
     .refine(
       (ids) => new Set(ids).size === ids.length,
-      'Duplicate categories are not allowed',
+      VALIDATION_MESSAGES.BOOK_DUPLICATE_CATEGORIES,
     ),
 
   price: z.number().finite().nonnegative(),
@@ -39,20 +40,20 @@ export const updateBookSchema = z
     description: z.string().trim().min(1).max(10000).optional(),
 
     authorIds: z
-      .array(z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid author ID'))
-      .min(1, 'At least one author is required')
+      .array(z.string().regex(/^[0-9a-fA-F]{24}$/, AUTHOR_MESSAGES.INVALID_ID))
+      .min(1, VALIDATION_MESSAGES.BOOK_AUTHOR_REQUIRED)
       .refine(
         (ids) => new Set(ids).size === ids.length,
-        'Duplicate authors are not allowed',
+        VALIDATION_MESSAGES.BOOK_DUPLICATE_AUTHORS,
       )
       .optional(),
 
     categoryIds: z
-      .array(z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid category ID'))
-      .min(1, 'At least one category is required')
+      .array(z.string().regex(/^[0-9a-fA-F]{24}$/, VALIDATION_MESSAGES.INVALID_CATEGORY_ID))
+      .min(1, VALIDATION_MESSAGES.BOOK_CATEGORY_REQUIRED)
       .refine(
         (ids) => new Set(ids).size === ids.length,
-        'Duplicate categories are not allowed',
+        VALIDATION_MESSAGES.BOOK_DUPLICATE_CATEGORIES,
       )
       .optional(),
 

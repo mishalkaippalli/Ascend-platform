@@ -1,3 +1,4 @@
+import { AUTHOR_MESSAGES, AUTH_MESSAGES } from '../constants/messages';
 import { NextFunction, Request, Response } from 'express';
 
 import {
@@ -25,7 +26,7 @@ export class AuthorController {
   ): Promise<void> {
     try {
       if (!req.user) {
-        throw new UnauthorizedError('Authentication required');
+        throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
       }
 
       const input: ICreateAuthorDTO = req.body;
@@ -53,7 +54,7 @@ export class AuthorController {
   ): Promise<void> {
     try {
       if (!req.user) {
-        throw new UnauthorizedError('Authentication required');
+        throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
       }
 
       const authors = await this._authorService.getAuthorsByPublisher(
@@ -78,13 +79,13 @@ export class AuthorController {
   ): Promise<void> {
     try {
       if (!req.user) {
-        throw new UnauthorizedError('Authentication required');
+        throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
       }
 
       const { authorId } = req.params;
 
       if (typeof authorId !== 'string') {
-        throw new BadRequestError('Invalid author ID');
+        throw new BadRequestError(AUTHOR_MESSAGES.INVALID_ID);
       }
 
       const input: IUpdateAuthorDTO = req.body;

@@ -1,3 +1,4 @@
+import { AUTH_MESSAGES, PUBLISHER_MESSAGES, USER_MESSAGES } from '../../constants/messages';
 import {
   IPublisherAdminListDTO,
   IPublisherProfileDTO,
@@ -43,7 +44,7 @@ export class PublisherService implements IPublisherService {
 
     if (existingUser) {
       throw new ConflictError(
-        'An account with this email already exists',
+        AUTH_MESSAGES.EMAIL_ALREADY_REGISTERED,
       );
     }
 
@@ -128,7 +129,7 @@ export class PublisherService implements IPublisherService {
       !Types.ObjectId.isValid(publisherId) ||
       !Types.ObjectId.isValid(adminId)
     ) {
-      throw new BadRequestError('Invalid publisher or admin ID');
+      throw new BadRequestError(PUBLISHER_MESSAGES.INVALID_PUBLISHER_OR_ADMIN_ID);
     }
 
     const publisherObjectId = new Types.ObjectId(publisherId);
@@ -141,7 +142,7 @@ export class PublisherService implements IPublisherService {
 
     if (!publisher) {
       throw new ConflictError(
-        'Publisher application not found or already reviewed',
+        PUBLISHER_MESSAGES.APPLICATION_NOT_FOUND_OR_REVIEWED,
       );
     }
 
@@ -157,14 +158,14 @@ export class PublisherService implements IPublisherService {
     const trimmedReason = reason.trim();
 
     if (!trimmedReason) {
-      throw new BadRequestError('Rejection reason is required');
+      throw new BadRequestError(PUBLISHER_MESSAGES.REJECTION_REASON_REQUIRED);
     }
 
     if (
       !Types.ObjectId.isValid(publisherId) ||
       !Types.ObjectId.isValid(adminId)
     ) {
-      throw new BadRequestError('Invalid publisher or admin ID');
+      throw new BadRequestError(PUBLISHER_MESSAGES.INVALID_PUBLISHER_OR_ADMIN_ID);
     }
 
     const publisher = await this._publisherRepository.rejectPending(
@@ -175,7 +176,7 @@ export class PublisherService implements IPublisherService {
 
     if (!publisher) {
       throw new ConflictError(
-        'Publisher application not found or already reviewed',
+        PUBLISHER_MESSAGES.APPLICATION_NOT_FOUND_OR_REVIEWED,
       );
     }
 
@@ -184,7 +185,7 @@ export class PublisherService implements IPublisherService {
 
   async getMyVerificationStatus(userId: string): Promise<IPublisherVerificationStatusDTO> {
     if (!Types.ObjectId.isValid(userId)) {
-      throw new BadRequestError('User ID is not valid');
+      throw new BadRequestError(USER_MESSAGES.INVALID_ID);
     }
 
     const userIdObj = new Types.ObjectId(userId);
@@ -192,7 +193,7 @@ export class PublisherService implements IPublisherService {
     const publisher = await this._publisherRepository.findByUserId(userIdObj);
 
     if (!publisher) {
-      throw new NotFoundError('Publisher application not found');
+      throw new NotFoundError(PUBLISHER_MESSAGES.APPLICATION_NOT_FOUND);
     }
 
     const verificationStatus: IPublisherVerificationStatusDTO = {
@@ -212,7 +213,7 @@ export class PublisherService implements IPublisherService {
 
   async getMyProfile(userId: string): Promise<IPublisherProfileDTO> {
     if (!Types.ObjectId.isValid(userId)) {
-      throw new BadRequestError('User ID is not valid');
+      throw new BadRequestError(USER_MESSAGES.INVALID_ID);
     }
 
     const userIdObj = new Types.ObjectId(userId);
@@ -223,11 +224,11 @@ export class PublisherService implements IPublisherService {
     ]);
 
     if (!user) {
-      throw new NotFoundError('User not found');
+      throw new NotFoundError(USER_MESSAGES.NOT_FOUND);
     }
 
     if (!publisher) {
-      throw new NotFoundError('Publisher application not found');
+      throw new NotFoundError(PUBLISHER_MESSAGES.APPLICATION_NOT_FOUND);
     }
 
     // Combining the selected fields into the profile response DTO.

@@ -1,3 +1,4 @@
+import { BOOK_CHAPTER_MESSAGES, BOOK_MESSAGES, PUBLISHER_MESSAGES } from '../../constants/messages';
 import mongoose, { Types } from 'mongoose';
 import type { ClientSession } from 'mongoose';
 
@@ -78,15 +79,13 @@ export class BookChapterService implements IBookChapterService {
     const publisher = await this._publisherRepository.findByUserId(userId);
 
     if (!publisher) {
-      throw new NotFoundError('Publisher profile not found.');
+      throw new NotFoundError(PUBLISHER_MESSAGES.PROFILE_NOT_FOUND);
     }
 
     if (
       publisher.verification.status !== PublisherVerificationStatus.APPROVED
     ) {
-      throw new ForbiddenError(
-        'Your publisher account must be approved before managing chapters.',
-      );
+      throw new ForbiddenError(PUBLISHER_MESSAGES.CHAPTER_MANAGEMENT_APPROVAL_REQUIRED);
     }
 
     const book = await this._bookRepository.findByIdAndPublisherId(
@@ -96,7 +95,7 @@ export class BookChapterService implements IBookChapterService {
     );
 
     if (!book) {
-      throw new NotFoundError('Book not found.');
+      throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
     }
 
     const editableStatuses: BookStatus[] = [
@@ -137,7 +136,7 @@ export class BookChapterService implements IBookChapterService {
     const publisher = await this._publisherRepository.findByUserId(userId);
 
     if (!publisher) {
-      throw new NotFoundError('Publisher profile not found.');
+      throw new NotFoundError(PUBLISHER_MESSAGES.PROFILE_NOT_FOUND);
     }
 
     const book = await this._bookRepository.findByIdAndPublisherId(
@@ -146,7 +145,7 @@ export class BookChapterService implements IBookChapterService {
     );
 
     if (!book) {
-      throw new NotFoundError('Book not found.');
+      throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
     }
 
     return book;
@@ -221,7 +220,7 @@ export class BookChapterService implements IBookChapterService {
       );
 
     if (!chapter) {
-      throw new NotFoundError('Chapter not found.');
+      throw new NotFoundError(BOOK_CHAPTER_MESSAGES.NOT_FOUND);
     }
 
     const updatedChapter = await this._bookChapterRepository.updateById(
@@ -230,7 +229,7 @@ export class BookChapterService implements IBookChapterService {
     );
 
     if (!updatedChapter) {
-      throw new NotFoundError('Chapter not found.');
+      throw new NotFoundError(BOOK_CHAPTER_MESSAGES.NOT_FOUND);
     }
 
     // Increment the content version and mark indexing as pending.
@@ -248,16 +247,14 @@ export class BookChapterService implements IBookChapterService {
     const publisher = await this._publisherRepository.findByUserId(userId);
 
     if (!publisher) {
-      throw new NotFoundError('Publisher profile not found.');
+      throw new NotFoundError(PUBLISHER_MESSAGES.PROFILE_NOT_FOUND);
     }
 
     if (
       publisher.verification.status !==
       PublisherVerificationStatus.APPROVED
     ) {
-      throw new ForbiddenError(
-        'Your publisher account must be approved before managing chapters.',
-      );
+      throw new ForbiddenError(PUBLISHER_MESSAGES.CHAPTER_MANAGEMENT_APPROVAL_REQUIRED);
     }
 
     const session = await mongoose.startSession();
@@ -274,7 +271,7 @@ export class BookChapterService implements IBookChapterService {
           );
 
           if (!book) {
-            throw new NotFoundError('Book not found.');
+            throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
           }
 
           // Only draft and rejected books can be modified.
@@ -298,7 +295,7 @@ export class BookChapterService implements IBookChapterService {
             );
 
           if (!chapter) {
-            throw new NotFoundError('Chapter not found.');
+            throw new NotFoundError(BOOK_CHAPTER_MESSAGES.NOT_FOUND);
           }
 
           // Collect audio and video S3 keys.
@@ -354,7 +351,7 @@ export class BookChapterService implements IBookChapterService {
             );
 
           if (!deletedChapter) {
-            throw new NotFoundError('Chapter not found.');
+            throw new NotFoundError(BOOK_CHAPTER_MESSAGES.NOT_FOUND);
           }
 
           // Update chapter count and chatbot metadata atomically.
@@ -425,7 +422,7 @@ export class BookChapterService implements IBookChapterService {
       );
 
     if (!chapter) {
-      throw new NotFoundError('Chapter not found.');
+      throw new NotFoundError(BOOK_CHAPTER_MESSAGES.NOT_FOUND);
     }
 
     const audio = chapter.media?.audio;
@@ -498,7 +495,7 @@ export class BookChapterService implements IBookChapterService {
       );
 
     if (!chapter) {
-      throw new NotFoundError('Chapter not found.');
+      throw new NotFoundError(BOOK_CHAPTER_MESSAGES.NOT_FOUND);
     }
 
     const config = CHAPTER_MEDIA_CONFIG[data.mediaType];
@@ -537,7 +534,7 @@ export class BookChapterService implements IBookChapterService {
       );
 
     if (!chapter) {
-      throw new NotFoundError('Chapter not found.');
+      throw new NotFoundError(BOOK_CHAPTER_MESSAGES.NOT_FOUND);
     }
 
     if (

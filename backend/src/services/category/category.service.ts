@@ -1,3 +1,4 @@
+import { CATEGORY_MESSAGES } from '../../constants/messages';
 
 import { Types } from 'mongoose';
 import slugify from 'slugify';
@@ -67,7 +68,7 @@ export class CategoryService implements ICategoryService {
 
     if (existingCategory) {
       throw new ConflictError(
-        'A category with this name already exists.',
+        CATEGORY_MESSAGES.NAME_ALREADY_EXISTS,
       );
     }
 
@@ -79,7 +80,7 @@ export class CategoryService implements ICategoryService {
 
     if (!slug) {
       throw new BadRequestError(
-        'The category name must contain characters that can form a slug.',
+        CATEGORY_MESSAGES.INVALID_SLUG_SOURCE,
       );
     }
 
@@ -104,7 +105,7 @@ export class CategoryService implements ICategoryService {
       await this._categoryRepository.findById(categoryId);
 
     if (!category) {
-      throw new NotFoundError('Category not found.');
+      throw new NotFoundError(CATEGORY_MESSAGES.NOT_FOUND);
     }
 
     const updates: Partial<ICategory> = {};
@@ -126,7 +127,7 @@ export class CategoryService implements ICategoryService {
         !existingName._id.equals(categoryId)
       ) {
         throw new ConflictError(
-          'A category with this name already exists.',
+          CATEGORY_MESSAGES.NAME_ALREADY_EXISTS,
         );
       }
 
@@ -138,7 +139,7 @@ export class CategoryService implements ICategoryService {
 
       if (!slug) {
         throw new BadRequestError(
-          'The category name must contain characters that can form a slug.',
+          CATEGORY_MESSAGES.INVALID_SLUG_SOURCE,
         );
       }
 
@@ -169,7 +170,7 @@ export class CategoryService implements ICategoryService {
       );
 
     if (!updatedCategory) {
-      throw new NotFoundError('Category not found.');
+      throw new NotFoundError(CATEGORY_MESSAGES.NOT_FOUND);
     }
 
     return this.toCategoryDTO(updatedCategory);
@@ -183,7 +184,7 @@ export class CategoryService implements ICategoryService {
       await this._categoryRepository.findById(categoryId);
 
     if (!category) {
-      throw new NotFoundError('Category not found.');
+      throw new NotFoundError(CATEGORY_MESSAGES.NOT_FOUND);
     }
 
     const updatedCategory =
@@ -193,7 +194,7 @@ export class CategoryService implements ICategoryService {
       );
 
     if (!updatedCategory) {
-      throw new NotFoundError('Category not found.');
+      throw new NotFoundError(CATEGORY_MESSAGES.NOT_FOUND);
     }
 
     return this.toCategoryDTO(updatedCategory);

@@ -1,3 +1,4 @@
+import { BOOK_CHAPTER_MESSAGES } from '../../constants/messages';
 import { HydratedDocument, Schema, model, Types } from 'mongoose';
 
 import {
@@ -41,7 +42,7 @@ const storageCleanupTaskSchema = new Schema<IStorageCleanupTask>(
       validate: {
         validator: (value: number | undefined) =>
           value === undefined || Number.isInteger(value),
-        message: 'Chapter number must be a positive integer.',
+        message: BOOK_CHAPTER_MESSAGES.NUMBER_MUST_BE_POSITIVE_INTEGER,
       },
     },
 

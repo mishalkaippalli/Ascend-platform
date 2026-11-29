@@ -1,3 +1,4 @@
+import { USER_MESSAGES } from '../../constants/messages';
 import { Types } from 'mongoose'
 
 import { ISignupResponseDTO } from '../../dtos/auth.dto'
@@ -17,7 +18,7 @@ export class UserService implements IUserService {
     )
 
     if (!user) {
-      throw new NotFoundError('User not found')
+      throw new NotFoundError(USER_MESSAGES.NOT_FOUND)
     }
 
     return UserMapper.toSignupResponse(user)
