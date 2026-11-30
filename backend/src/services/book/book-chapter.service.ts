@@ -414,10 +414,28 @@ export class BookChapterService implements IBookChapterService {
     chapterNumber: number,
   ): Promise<IBookChapterDetailsDTO> {
     const book = await this.getPublisherOwnedBook(userId, bookId);
+    return this.loadChapterDetails(book._id, chapterNumber);
+  }
 
+  async getAdminChapterByNumber(
+    bookId: Types.ObjectId,
+    chapterNumber: number,
+  ): Promise<IBookChapterDetailsDTO> {
+    const book = await this._bookRepository.findById(bookId);
+    if (!book || book.status === BookStatus.DRAFT) {
+      throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
+    }
+
+    return this.loadChapterDetails(book._id, chapterNumber);
+  }
+
+  private async loadChapterDetails(
+    bookId: Types.ObjectId,
+    chapterNumber: number,
+  ): Promise<IBookChapterDetailsDTO> {
     const chapter =
       await this._bookChapterRepository.findByBookIdAndChapterNumber(
-        book._id,
+        bookId,
         chapterNumber,
       );
 

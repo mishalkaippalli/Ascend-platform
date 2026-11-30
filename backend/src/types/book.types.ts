@@ -7,6 +7,11 @@ export enum BookStatus {
   PUBLISHED = 'published',
 }
 
+export type BookReviewDecision =
+  | { action: 'verify' }
+  | { action: 'reject'; reason: string }
+  | { action: 'publish' };
+
 //  Tracks the status of preparing a book's content for the AI chatbot's RAG index.
 export enum ChatbotIndexingStatus {
   PENDING = 'pending',

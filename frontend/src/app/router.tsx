@@ -17,6 +17,8 @@ import AdminDashboardPage from '../pages/admin/AdminDashboardPage'
 import AdminPublishersPage from '../pages/admin/AdminPublishersPage'
 import PublisherProfilePage from '../pages/publisher/PublisherProfilePage'
 import AdminCategoriesPage from '../pages/admin/AdminCategoriesPage'
+import AdminBooksPage from '../pages/admin/AdminBooksPage'
+import AdminBookDetailsPage from '../pages/admin/AdminBookDetailsPage'
 import PublisherCreateBookPage from '../pages/publisher/PublisherCreateBookPage'
 import PublisherMyBooksPage from '../pages/publisher/PublisherMyBooksPage'
 import PublisherBookDetailsPage from '../pages/publisher/PublisherBookDetailsPage'
@@ -117,7 +119,15 @@ const router = createBrowserRouter([
           {
             path: '/admin/categories',
             element: <AdminCategoriesPage />,
-          }
+          },
+          {
+            path: '/admin/books',
+            element: <AdminBooksPage />,
+          },
+          {
+            path: '/admin/books/:bookId',
+            element: <AdminBookDetailsPage />,
+          },
         ],
       },
     ],

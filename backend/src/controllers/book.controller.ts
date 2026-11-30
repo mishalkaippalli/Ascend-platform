@@ -9,6 +9,7 @@ import { IBookService } from '../interfaces/service/book/IBookService';
 import { sendSuccessResponse } from '../utils/api-response.util';
 import { BadRequestError } from '../errors/bad-request.error';
 
+import type { IGetAdminBooksQueryDTO, IReviewBookDTO } from '../dtos/admin-book.dto';
 import type {
   IGenerateBookAssetUploadUrlDTO,
   ICompleteBookAssetUploadDTO,
@@ -161,6 +162,58 @@ export class BookController {
       HttpStatusCode.OK,
       'Book submitted for verification successfully.',
       submittedBook,
+    );
+  }
+
+  async getAdminBooks(_req: Request, res: Response): Promise<void> {
+    const query = res.locals.validatedQuery as IGetAdminBooksQueryDTO;
+    const result = await this._bookService.getAdminBooks(query);
+
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Admin books retrieved successfully.',
+      result,
+    );
+  }
+
+  async getAdminBookDetails(req: Request, res: Response): Promise<void> {
+    const { bookId } = req.params;
+    if (typeof bookId !== 'string') {
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_ID);
+    }
+
+    const result = await this._bookService.getAdminBookDetails(bookId);
+
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Admin book details retrieved successfully.',
+      result,
+    );
+  }
+
+  async reviewBook(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
+    }
+
+    const { bookId } = req.params;
+    if (typeof bookId !== 'string') {
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_ID);
+    }
+
+    const result = await this._bookService.reviewBook(
+      new Types.ObjectId(req.user.id),
+      bookId,
+      req.body as IReviewBookDTO,
+    );
+
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Book review decision saved.',
+      result,
     );
   }
 

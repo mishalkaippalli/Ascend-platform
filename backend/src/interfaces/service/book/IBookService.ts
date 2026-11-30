@@ -1,4 +1,11 @@
 import type { Types } from 'mongoose';
+import type {
+  IAdminBookDetailsDTO,
+  IGetAdminBooksQueryDTO,
+  IGetAdminBooksResultDTO,
+  IReviewBookDTO,
+  IReviewBookResultDTO,
+} from '../../../dtos/admin-book.dto';
 
 import type {
   ICreateBookDTO,
@@ -63,6 +70,18 @@ export interface IBookService {
     userId: Types.ObjectId,
     bookId: string,
   ): Promise<ISubmitBookResponseDTO>;
+
+  getAdminBooks(
+    query: IGetAdminBooksQueryDTO,
+  ): Promise<IGetAdminBooksResultDTO>;
+
+  getAdminBookDetails(bookId: string): Promise<IAdminBookDetailsDTO>;
+
+  reviewBook(
+    adminId: Types.ObjectId,
+    bookId: string,
+    review: IReviewBookDTO,
+  ): Promise<IReviewBookResultDTO>;
 
   getPublisherBooks(
     userId: Types.ObjectId,

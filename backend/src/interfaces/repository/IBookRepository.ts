@@ -1,9 +1,13 @@
 import { Types } from 'mongoose';
 import type { ClientSession } from 'mongoose';
+import type {
+  IGetAdminBooksQueryDTO,
+  IGetAdminBooksResultDTO,
+} from '../../dtos/admin-book.dto';
 
 import { IBaseRepository } from './IBaseRepository';
 import { BookDocument, IBook } from '../../models/book/book.model';
-import type { BookStatus } from '../../types/book.types';
+import type { BookReviewDecision, BookStatus } from '../../types/book.types';
 
 export interface IFindPublisherBooksOptions {
   page: number;
@@ -38,6 +42,17 @@ export interface IBookRepository extends IBaseRepository<
     publisherId: Types.ObjectId,
     options: IFindPublisherBooksOptions,
   ): Promise<IPaginatedBooksResult>;
+
+  findAdminBooks(
+    query: IGetAdminBooksQueryDTO,
+  ): Promise<{ books: IGetAdminBooksResultDTO['books']; total: number }>;
+
+  applyReviewDecision(
+    bookId: Types.ObjectId,
+    adminId: Types.ObjectId,
+    submissionCount: number,
+    decision: BookReviewDecision,
+  ): Promise<BookDocument | null>;
 
   deleteByIdAndPublisherId(
     bookId: Types.ObjectId,

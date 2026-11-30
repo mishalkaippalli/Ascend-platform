@@ -4,11 +4,14 @@ import { Router } from 'express';
 import {
   authenticateMiddleware,
   authorizationMiddleware,
+  bookChapterController,
+  bookController,
   publisherController,
   categoryController
 } from '../config/dependencies';
 
 import { UserRole } from '../types/auth.types';
+import { adminBooksQuerySchema, reviewBookSchema } from '../validators/admin-book.validator';
 import { createCategorySchema } from '../validators/category.validator';
 import { validate, validateQuery } from '../middlewares/validate.middleware';
 import {
@@ -105,6 +108,36 @@ router.get(
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.ADMIN),
   categoryController.getAllCategories.bind(categoryController),
+);
+
+router.get(
+  ROUTES.ADMIN.BOOKS,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.ADMIN),
+  validateQuery(adminBooksQuerySchema),
+  bookController.getAdminBooks.bind(bookController),
+);
+
+router.get(
+  ROUTES.ADMIN.BOOK_BY_ID,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.ADMIN),
+  bookController.getAdminBookDetails.bind(bookController),
+);
+
+router.get(
+  ROUTES.ADMIN.BOOK_CHAPTER_BY_NUMBER,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.ADMIN),
+  bookChapterController.getAdminChapterByNumber.bind(bookChapterController),
+);
+
+router.patch(
+  ROUTES.ADMIN.BOOK_REVIEW,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.ADMIN),
+  validate(reviewBookSchema),
+  bookController.reviewBook.bind(bookController),
 );
 
 export default router;

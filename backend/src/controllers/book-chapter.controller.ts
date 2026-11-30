@@ -27,6 +27,14 @@ function parseBookId(bookId: unknown): Types.ObjectId {
   return new Types.ObjectId(bookId);
 }
 
+function parseChapterNumber(value: unknown): number {
+  const chapterNumber = Number(value);
+  if (!Number.isInteger(chapterNumber) || chapterNumber < 1) {
+    throw new BadRequestError(BOOK_CHAPTER_MESSAGES.INVALID_NUMBER);
+  }
+  return chapterNumber;
+}
+
 export class BookChapterController {
   constructor(
     private readonly _bookChapterService: IBookChapterService,
@@ -148,21 +156,31 @@ export class BookChapterController {
     const userId = new Types.ObjectId(req.user.id);
     const bookObjectId = parseBookId(req.params.bookId);
 
-    const parsedChapterNumber = Number(req.params.chapterNumber);
-
-    if (
-      !Number.isInteger(parsedChapterNumber) ||
-      parsedChapterNumber < 1
-    ) {
-      throw new BadRequestError(BOOK_CHAPTER_MESSAGES.INVALID_NUMBER);
-    }
+    const chapterNumber = parseChapterNumber(req.params.chapterNumber);
 
     const chapter =
       await this._bookChapterService.getChapterByNumber(
         userId,
         bookObjectId,
-        parsedChapterNumber,
+        chapterNumber,
       );
+
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Book chapter retrieved successfully.',
+      chapter,
+    );
+  }
+
+  async getAdminChapterByNumber(req: Request, res: Response): Promise<void> {
+    const bookId = parseBookId(req.params.bookId);
+    const chapterNumber = parseChapterNumber(req.params.chapterNumber);
+
+    const chapter = await this._bookChapterService.getAdminChapterByNumber(
+      bookId,
+      chapterNumber,
+    );
 
     sendSuccessResponse(
       res,
