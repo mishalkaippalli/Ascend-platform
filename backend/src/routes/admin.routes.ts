@@ -10,19 +10,26 @@ import {
 
 import { UserRole } from '../types/auth.types';
 import { createCategorySchema } from '../validators/category.validator';
-import { validate } from '../middlewares/validate.middleware';
+import { validate, validateQuery } from '../middlewares/validate.middleware';
+import {
+  adminPublishersQuerySchema,
+  publisherAccountStatusSchema,
+  publisherApproveSchema,
+  publisherRejectSchema,
+} from '../validators/publisher.validator';
 
 import { updateCategorySchema, updateCategoryStatusSchema } from '../validators/category.validator';
 
 const router = Router();
 
 //ADMIN PUBLISHERS
-// Retrieve all publishers 
+// Retrieve the filtered publisher directory.
 router.get(
   ROUTES.ADMIN.PUBLISHERS,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.ADMIN),
-  publisherController.getAllPublishers.bind(publisherController),
+  validateQuery(adminPublishersQuerySchema),
+  publisherController.getAdminPublishers.bind(publisherController),
 );
 
 // Retrieve pending publishers
@@ -38,6 +45,7 @@ router.patch(
   ROUTES.ADMIN.APPROVE_PUBLISHER,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.ADMIN),
+  validate(publisherApproveSchema),
   publisherController.approvePublisher.bind(publisherController),
 );
 
@@ -46,9 +54,24 @@ router.patch(
   ROUTES.ADMIN.REJECT_PUBLISHER,
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.ADMIN),
+  validate(publisherRejectSchema),
   publisherController.rejectPublisher.bind(publisherController),
 );
 
+router.get(
+  ROUTES.ADMIN.PUBLISHER_REGISTRATION_DOCUMENT,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.ADMIN),
+  publisherController.getRegistrationDocument.bind(publisherController),
+);
+
+router.patch(
+  ROUTES.ADMIN.PUBLISHER_ACCOUNT_STATUS,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.ADMIN),
+  validate(publisherAccountStatusSchema),
+  publisherController.setAccountStatus.bind(publisherController),
+);
 
 //ADMIN CATEGORIES
 router.post(

@@ -1,184 +1,193 @@
+import { Request, Response } from 'express';
 import { AUTH_MESSAGES, PUBLISHER_MESSAGES } from '../constants/messages';
-import { NextFunction, Request, Response } from 'express';
-
-import { IPublisherSignupDTO } from '../dtos/publisher.dto';
-
-import { IPublisherService } from '../interfaces/service/publisher/IPublisherService';
 import { HttpStatusCode } from '../constants/http-status-code';
-import { sendSuccessResponse } from '../utils/api-response.util';
+import type { IGetAdminPublishersQueryDTO, IPublisherProfileDTO } from '../dtos/publisher.dto';
 import { BadRequestError } from '../errors/bad-request.error';
 import { UnauthorizedError } from '../errors/unauthorized.error';
+import { IPublisherService } from '../interfaces/service/publisher/IPublisherService';
+import { sendSuccessResponse } from '../utils/api-response.util';
 
 export class PublisherController {
   constructor(private readonly _publisherService: IPublisherService) {}
 
-  async signup(req: Request, res: Response, next: NextFunction): Promise<void> {
-    try {
-      const input: IPublisherSignupDTO = req.body;
-
-      const publisher = await this._publisherService.signup(input);
-
-      sendSuccessResponse(
-        res,
-        HttpStatusCode.CREATED,
-        'Publisher signup successful',   
-        publisher,
-      );
-    } catch (error) {
-      next(error);
-    }
+  async signup(req: Request, res: Response): Promise<void> {
+    const publisher = await this._publisherService.signup(
+      req.body,
+      this.getFile(req),
+    );
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.CREATED,
+      'Publisher signup successful',
+      publisher,
+    );
   }
 
-  async findPending(
-    req: Request,
-    res: Response,
-    next: NextFunction,
-  ): Promise<void> {
-    try {
-      const publishers = await this._publisherService.findPending();
-
-      sendSuccessResponse(
-        res,
-        HttpStatusCode.OK,
-        'Pending publishers retrieved successfully',
-        publishers,
-      );
-    } catch (error) {
-      next(error);
-    }
-  } 
-
-  async approvePublisher(
-    req: Request,
-    res: Response,
-    next: NextFunction,
-  ): Promise<void> {
-    try {
-      const { publisherId } = req.params;
-
-      if (typeof publisherId !== 'string') {
-        throw new BadRequestError(PUBLISHER_MESSAGES.INVALID_ID);
-      }
-
-      // The authenticated admin's ID is attached by authentication middleware.
-        if (!req.user) {
-          throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
-        }
-
-        const adminId = req.user.id;
-
-      const publisher = await this._publisherService.approvePublisher(
-        publisherId,
-        adminId,
-      );
-
-      sendSuccessResponse(
-        res,
-        HttpStatusCode.OK,
-        'Publisher approved successfully',
-        publisher,
-      );
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  async rejectPublisher(
-    req: Request,
-    res: Response,
-    next: NextFunction,
-  ): Promise<void> {
-    try {
-      const { publisherId } = req.params;
-
-      if (typeof publisherId !== 'string') {
-        throw new BadRequestError(PUBLISHER_MESSAGES.INVALID_ID);
-      }
-
-      const { reason } = req.body;
-      if (typeof reason !== 'string' || !reason.trim()) {
-        throw new BadRequestError(PUBLISHER_MESSAGES.REJECTION_REASON_REQUIRED);
-      }
-
-      if (!req.user) {
-        throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
-      }
-
-      const publisher = await this._publisherService.rejectPublisher(
-        publisherId,
-        req.user.id,
-        reason,
-      );
-
-      sendSuccessResponse(
-        res,
-        HttpStatusCode.OK,
-        'Publisher rejected successfully',
-        publisher,
-      );
-    } catch (error) {
-      next(error);
-    }
-  }
-  async getMyVerificationStatus(
-    req: Request,
-    res: Response,
-    next: NextFunction,
-  ): Promise<void> {
-    try {
-      if (!req.user) {
-        throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
-      }
-
-      const userId = req.user.id;
-
-      const publisher =
-        await this._publisherService.getMyVerificationStatus(userId);
-
-      sendSuccessResponse(
-        res,
-        HttpStatusCode.OK,
-        'Publisher verification status retrieved successfully',
-        publisher,
-      );
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  async getMyProfile(
-    req: Request,
-    res: Response,
-    next: NextFunction,
-  ): Promise<void> {
-    try {
-      if (!req.user) {
-        throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
-      }
-
-      const userId = req.user.id;
-
-      const publisher = await this._publisherService.getMyProfile(userId);
-
-      sendSuccessResponse(
-        res,
-        HttpStatusCode.OK,
-        'Publisher profile retrieved successfully',
-        publisher,
-      );
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  async getAllPublishers(_req: Request, res: Response): Promise<void>{
-    const publishers = await this._publisherService.getAllPublishers();
-
+  async findPending(_req: Request, res: Response): Promise<void> {
+    const publishers = await this._publisherService.findPending();
     sendSuccessResponse(
       res,
       HttpStatusCode.OK,
-      'publishers retrieved successfully.',
-      publishers
-    )
+      'Pending publishers retrieved successfully',
+      publishers,
+    );
+  }
+
+  async getAdminPublishers(_req: Request, res: Response): Promise<void> {
+    const query = res.locals.validatedQuery as IGetAdminPublishersQueryDTO;
+    const result = await this._publisherService.getAdminPublishers(query);
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Publishers retrieved successfully',
+      result,
+    );
+  }
+
+  async approvePublisher(req: Request, res: Response): Promise<void> {
+    const publisher = await this._publisherService.approvePublisher(
+      this.getPublisherId(req),
+      this.getUserId(req),
+      req.body.documentId,
+    );
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Publisher approved successfully',
+      publisher,
+    );
+  }
+
+  async rejectPublisher(req: Request, res: Response): Promise<void> {
+    const publisher = await this._publisherService.rejectPublisher(
+      this.getPublisherId(req),
+      this.getUserId(req),
+      req.body.reason,
+      req.body.documentId,
+    );
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Publisher rejected successfully',
+      publisher,
+    );
+  }
+
+  async getRegistrationDocument(req: Request, res: Response): Promise<void> {
+    const document = await this._publisherService.getRegistrationDocument(
+      this.getPublisherId(req),
+    );
+    this.sendRegistrationDocument(res, document);
+  }
+
+  async getMyRegistrationDocument(req: Request, res: Response): Promise<void> {
+    const document = await this._publisherService.getMyRegistrationDocument(
+      this.getUserId(req),
+    );
+    this.sendRegistrationDocument(res, document);
+  }
+
+  private sendRegistrationDocument(
+    res: Response,
+    document: { documentId: string; url: string },
+  ): void {
+    res.set('Cache-Control', 'private, no-store');
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Registration document link created',
+      document,
+    );
+  }
+
+  async setAccountStatus(req: Request, res: Response): Promise<void> {
+    const status = await this._publisherService.setAccountStatus(
+      this.getPublisherId(req),
+      req.body.isActive,
+    );
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Publisher account status updated',
+      status,
+    );
+  }
+
+  async resubmit(req: Request, res: Response): Promise<void> {
+    const profile = await this._publisherService.resubmit(
+      this.getUserId(req),
+      req.body,
+      this.getFile(req),
+    );
+    this.sendProfile(
+      res,
+      'Publisher application submitted for review',
+      profile,
+    );
+  }
+
+  async getMyVerificationStatus(req: Request, res: Response): Promise<void> {
+    const status = await this._publisherService.getMyVerificationStatus(
+      this.getUserId(req),
+    );
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Publisher verification status retrieved successfully',
+      status,
+    );
+  }
+
+  async getMyProfile(req: Request, res: Response): Promise<void> {
+    const profile = await this._publisherService.getMyProfile(
+      this.getUserId(req),
+    );
+    this.sendProfile(res, 'Publisher profile retrieved successfully', profile);
+  }
+
+  async uploadProfilePhoto(req: Request, res: Response): Promise<void> {
+    const profile = await this._publisherService.uploadProfilePhoto(
+      this.getUserId(req),
+      this.getFile(req, 'A profile photo is required'),
+    );
+    this.sendProfile(res, 'Profile photo updated successfully', profile);
+  }
+
+  async removeProfilePhoto(req: Request, res: Response): Promise<void> {
+    const profile = await this._publisherService.removeProfilePhoto(
+      this.getUserId(req),
+    );
+    this.sendProfile(res, 'Profile photo removed successfully', profile);
+  }
+
+  private sendProfile(
+    res: Response,
+    message: string,
+    profile: IPublisherProfileDTO,
+  ): void {
+    res.set('Cache-Control', 'private, no-store');
+    sendSuccessResponse(res, HttpStatusCode.OK, message, profile);
+  }
+
+  private getPublisherId(req: Request): string {
+    const { publisherId } = req.params;
+    if (typeof publisherId !== 'string') {
+      throw new BadRequestError(PUBLISHER_MESSAGES.INVALID_ID);
+    }
+    return publisherId;
+  }
+
+  private getUserId(req: Request): string {
+    if (!req.user) {
+      throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
+    }
+    return req.user.id;
+  }
+
+  private getFile(req: Request, missingMessage = 'A registration document is required') {
+    if (!req.file) {
+      throw new BadRequestError(missingMessage);
+    }
+    return req.file;
   }
 }

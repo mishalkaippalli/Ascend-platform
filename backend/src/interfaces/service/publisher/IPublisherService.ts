@@ -1,36 +1,64 @@
 import {
+  IGetAdminPublishersQueryDTO,
+  IGetAdminPublishersResultDTO,
   IPublisherProfileDTO,
   IPublisherSignupDTO,
   IPublisherSignupResponseDTO,
   IPublisherVerificationStatusDTO,
-  IPublisherAdminListDTO
+  IPendingPublisherDTO,
+  IPublisherApplicationDTO,
+  IPublisherDocumentUpload,
 } from '../../../dtos/publisher.dto';
-
-import { IPublisher } from '../../../models/publisher/publisher.model';
 
 export interface IPublisherService {
   signup(
-    data: IPublisherSignupDTO
+    data: IPublisherSignupDTO,
+    file: IPublisherDocumentUpload,
   ): Promise<IPublisherSignupResponseDTO>;
 
-  findPending(): Promise<IPublisher[]>
+  findPending(): Promise<IPendingPublisherDTO[]>
 
-  getAllPublishers(): Promise<IPublisherAdminListDTO[]>
+  getAdminPublishers(
+    query: IGetAdminPublishersQueryDTO,
+  ): Promise<IGetAdminPublishersResultDTO>;
 
   approvePublisher(
     publisherId: string,
     adminId: string,
-  ): Promise<IPublisher>;
+    documentId: string,
+  ): Promise<IPublisherVerificationStatusDTO>;
 
   rejectPublisher(
     publisherId: string,
     adminId: string,
     reason: string,
-  ): Promise<IPublisher>;
+    documentId: string | null,
+  ): Promise<IPublisherVerificationStatusDTO>;
+
+  getRegistrationDocument(publisherId: string): Promise<{ documentId: string; url: string }>;
+
+  getMyRegistrationDocument(
+    userId: string,
+  ): Promise<{ documentId: string; url: string }>;
+
+  resubmit(
+    userId: string,
+    data: IPublisherApplicationDTO,
+    file: IPublisherDocumentUpload,
+  ): Promise<IPublisherProfileDTO>;
+
+  setAccountStatus(publisherId: string, isActive: boolean): Promise<{ isActive: boolean }>;
 
   getMyVerificationStatus(
    userId: string,
   ): Promise<IPublisherVerificationStatusDTO>;
+
+  uploadProfilePhoto(
+    userId: string,
+    file: IPublisherDocumentUpload,
+  ): Promise<IPublisherProfileDTO>;
+
+  removeProfilePhoto(userId: string): Promise<IPublisherProfileDTO>;
 
   getMyProfile(
     userId: string

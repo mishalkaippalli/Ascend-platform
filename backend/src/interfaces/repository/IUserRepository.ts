@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import { ClientSession, Types } from 'mongoose';
 
 import { IUser, UserDocument } from '../../models/user/user.model';
 
@@ -47,6 +47,13 @@ export interface IUserRepository extends IBaseRepository<
   updatePassword(
     userId: Types.ObjectId,
     password: string,
+  ): Promise<UserDocument | null>;
+
+  updatePublisherPhoto(
+    userId: Types.ObjectId,
+    expectedPhotoId: string | undefined,
+    photo: IUser['profilepic'],
+    session: ClientSession,
   ): Promise<UserDocument | null>;
 
   updateAccountStatus(

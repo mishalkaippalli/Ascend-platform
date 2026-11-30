@@ -1,28 +1,49 @@
-import { AUTH_MESSAGES, PUBLISHER_MESSAGES, USER_MESSAGES } from '../../constants/messages';
-import {
-  IPublisherAdminListDTO,
-  IPublisherProfileDTO,
-  IPublisherSignupDTO,
-  IPublisherSignupResponseDTO,
-  IPublisherVerificationStatusDTO,
-} from '../../dtos/publisher.dto';
+import { randomUUID } from 'node:crypto';
+import mongoose, { ClientSession, Types } from 'mongoose';
 
+import { logger } from '../../config/logger';
+import {
+  AUTH_MESSAGES,
+  PUBLISHER_MESSAGES,
+  USER_MESSAGES,
+} from '../../constants/messages';
+import {
+  IGetAdminPublishersQueryDTO,
+  IGetAdminPublishersResultDTO,
+  IPublisherApplicationDTO,
+  IPublisherDocumentUpload,
+  IPublisherSignupDTO,
+} from '../../dtos/publisher.dto';
+import { BadRequestError } from '../../errors/bad-request.error';
+import { ConflictError } from '../../errors/conflict.error';
+import { ForbiddenError } from '../../errors/forbidden.error';
+import { NotFoundError } from '../../errors/not-found.error';
 import { IPublisherRepository } from '../../interfaces/repository/IPublisherRepository';
 import { IUserRepository } from '../../interfaces/repository/IUserRepository';
-
-import { IPasswordHasher } from '../../interfaces/service/auth/IPasswordHasher';
-import { IOtpService } from '../../interfaces/service/auth/IOtpService';
+import { IStorageCleanupTaskRepository } from '../../interfaces/repository/storage/IStorageCleanupTaskRepository';
 import { IEmailService } from '../../interfaces/service/auth/IEmailService';
-import { IPublisher } from '../../models/publisher/publisher.model';
-
+import { IOtpService } from '../../interfaces/service/auth/IOtpService';
+import { IPasswordHasher } from '../../interfaces/service/auth/IPasswordHasher';
 import { IPublisherService } from '../../interfaces/service/publisher/IPublisherService';
-import { ConflictError} from '../../errors/conflict.error';
-import { NotFoundError } from '../../errors/not-found.error';
-import { UserRole, OtpPurpose } from '../../types/auth.types';
+import { IStorageService } from '../../interfaces/service/storage/IStorageService';
 import { PublisherMapper } from '../../mappers/publisher.mapper';
+import { IRegistrationDocument } from '../../models/publisher/publisher.model';
+import type { IUser } from '../../models/user/user.model';
+import { OtpPurpose, UserRole } from '../../types/auth.types';
+import {
+  PublisherType,
+  PublisherVerificationStatus,
+} from '../../types/publisher.types';
+import { StorageCleanupReason } from '../../types/storage.types';
+import {
+  registrationDocumentFilename,
+  validatePublisherPhoto,
+  validateRegistrationDocument,
+} from '../../validators/publisher.validator';
 
-import { Types } from 'mongoose';
-import { BadRequestError } from '../../../src/errors/bad-request.error';
+const DOCUMENT_LINK_LIFETIME_SECONDS = 60;
+const PROFILE_PHOTO_LINK_LIFETIME_SECONDS = 600;
+const UPLOAD_CLEANUP_DELAY_MS = 30 * 60 * 1000;
 
 export class PublisherService implements IPublisherService {
   constructor(
@@ -31,213 +52,313 @@ export class PublisherService implements IPublisherService {
     private readonly _passwordHasher: IPasswordHasher,
     private readonly _otpService: IOtpService,
     private readonly _emailService: IEmailService,
+    private readonly _storageService: IStorageService,
+    private readonly _cleanupRepository: IStorageCleanupTaskRepository,
   ) {}
 
-  async signup(
-    data: IPublisherSignupDTO,
-  ): Promise<IPublisherSignupResponseDTO> {
+  async signup(data: IPublisherSignupDTO, file: IPublisherDocumentUpload) {
+    const email = data.email.trim().toLowerCase();
+    if (await this._userRepository.findByEmail(email)) {
+      throw new ConflictError(AUTH_MESSAGES.EMAIL_ALREADY_REGISTERED);
+    }
 
-    const normalizedEmail = data.email.trim().toLowerCase();
+    const publisherId = new Types.ObjectId();
+    const { document, taskId } = await this.stageDocument(publisherId, file);
+    const password = await this._passwordHasher.hash(data.password);
+    const { user, publisher } = await mongoose.connection
+      .transaction(async (session) => {
+        const user = await this._userRepository.create(
+          {
+            name: data.name.trim(),
+            email,
+            password,
+            role: UserRole.PUBLISHER,
+          },
+          session,
+        );
 
-    const existingUser =
-      await this._userRepository.findByEmail(normalizedEmail);
+        const publisher = await this._publisherRepository.create(
+          {
+            _id: publisherId,
+            userId: user._id,
+            publisherType: data.publisherType,
+            ...(data.publisherType === PublisherType.ORGANIZATION &&
+              data.organizationName !== undefined && {
+                organizationName: data.organizationName,
+              }),
+            registrationDocument: document,
+          },
+          session,
+        );
 
-    if (existingUser) {
-      throw new ConflictError(
-        AUTH_MESSAGES.EMAIL_ALREADY_REGISTERED,
+        await this.retainPublisherUpload(taskId, session);
+        return { user, publisher };
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Error && 'code' in error && error.code === 11000) {
+          throw new ConflictError(AUTH_MESSAGES.EMAIL_ALREADY_REGISTERED);
+        }
+        throw error;
+      });
+
+    let otpSent = false;
+    try {
+      const otp = await this._otpService.generateAndStore(
+        email,
+        OtpPurpose.EMAIL_VERIFICATION,
+      );
+      await this._emailService.sendOtp(
+        email,
+        otp,
+        OtpPurpose.EMAIL_VERIFICATION,
+      );
+      otpSent = true;
+    } catch {
+      logger.warn(
+        { publisherId: publisherId.toString() },
+        'Publisher signup OTP delivery failed',
       );
     }
 
-    const hashedPassword =
-      await this._passwordHasher.hash(data.password);
-
-    const user = await this._userRepository.create({
-      name: data.name.trim(),
-      email: normalizedEmail,
-      password: hashedPassword,
-      role: UserRole.PUBLISHER,
-    });
-
-    const publisher = await this._publisherRepository.create({
-      userId: user._id,
-      publisherType: data.publisherType,
-      ...(data.organizationName !== undefined && {
-        organizationName: data.organizationName,
-      }),
-    });
-
-    const otp = await this._otpService.generateAndStore(
-      normalizedEmail,
-      OtpPurpose.EMAIL_VERIFICATION,
-    );
-
-    await this._emailService.sendOtp(
-      normalizedEmail,
-      otp,
-      OtpPurpose.EMAIL_VERIFICATION,
-    );
-
-    return PublisherMapper.toSignupResponse(user, publisher);
-  }
-  
-  async getAllPublishers(): Promise<IPublisherAdminListDTO[]> {
-    const publishers = await this._publisherRepository.findAllPublishers();
-
-    return publishers.map((publisher) => ({
-      id: publisher._id.toString(),
-      publisherType: publisher.publisherType,
-
-      ...(publisher.organizationName !== undefined && {
-        organizationName: publisher.organizationName,
-      }),
-
-      verification: {
-        status: publisher.verification.status,
-
-        ...(publisher.verification.reason !== undefined && {
-          reason: publisher.verification.reason,
-        }),
-
-        ...(publisher.verification.reviewedAt !== undefined && {
-          reviewedAt: publisher.verification.reviewedAt,
-        }),
-      },
-
-      user: {
-        id: publisher.userId._id.toString(),
-        name: publisher.userId.name,
-        email: publisher.userId.email,
-        emailVerified: publisher.userId.emailVerified,
-        isActive: publisher.userId.isActive,
-        createdAt: publisher.userId.createdAt,
-      },
-
-      createdAt: publisher.createdAt,
-    }));
+    return PublisherMapper.toSignupResponse(user, publisher, otpSent);
   }
 
-  async findPending(): Promise<IPublisher[]> {
-   return this._publisherRepository.findPending();
+  async getAdminPublishers(
+    query: IGetAdminPublishersQueryDTO,
+  ): Promise<IGetAdminPublishersResultDTO> {
+    const { publishers, total } =
+      await this._publisherRepository.findAdminPublishers(query);
+
+    return {
+      publishers: publishers.map((row) => PublisherMapper.toAdminListItem(row)),
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.ceil(total / query.limit),
+      },
+    };
+  }
+
+  async findPending() {
+    const publishers = await this._publisherRepository.findPending();
+    return publishers
+      .filter((publisher) => publisher.userId)
+      .map((publisher) => PublisherMapper.toPendingListItem(publisher));
+  }
+
+  async getRegistrationDocument(publisherId: string) {
+    const publisher = await this.findPublisher(publisherId);
+    return this.signRegistrationDocument(publisher.registrationDocument);
+  }
+
+  async getMyRegistrationDocument(userId: string) {
+    const publisher = await this.findPublisherByUserId(userId);
+    return this.signRegistrationDocument(publisher.registrationDocument);
   }
 
   async approvePublisher(
     publisherId: string,
     adminId: string,
-  ): Promise<IPublisher> {
-    // Validate IDs before using them in MongoDB queries.
-    if (
-      !Types.ObjectId.isValid(publisherId) ||
-      !Types.ObjectId.isValid(adminId)
-    ) {
-      throw new BadRequestError(PUBLISHER_MESSAGES.INVALID_PUBLISHER_OR_ADMIN_ID);
-    }
-
-    const publisherObjectId = new Types.ObjectId(publisherId);
-    const adminObjectId = new Types.ObjectId(adminId);
-
-    const publisher = await this._publisherRepository.approvePending(
-      publisherObjectId,
-      adminObjectId,
-    );
-
-    if (!publisher) {
+    documentId: string,
+  ) {
+    const publisher = await this.findPublisher(publisherId);
+    const document = publisher.registrationDocument;
+    if (publisher.verification.status !== PublisherVerificationStatus.PENDING) {
       throw new ConflictError(
         PUBLISHER_MESSAGES.APPLICATION_NOT_FOUND_OR_REVIEWED,
       );
     }
+    if (
+      !document ||
+      PublisherMapper.toRegistrationDocument(document).id !== documentId ||
+      !(await this.documentExists(document))
+    ) {
+      throw new ConflictError(
+        'Review the current registration document before approving',
+      );
+    }
 
-    return publisher;
+    const reviewed = await this._publisherRepository.approvePending(
+      publisher._id,
+      new Types.ObjectId(adminId),
+      document.key,
+    );
+    if (!reviewed) {
+      throw new ConflictError(
+        PUBLISHER_MESSAGES.APPLICATION_NOT_FOUND_OR_REVIEWED,
+      );
+    }
+    return PublisherMapper.toVerificationStatus(reviewed);
   }
 
   async rejectPublisher(
     publisherId: string,
     adminId: string,
     reason: string,
-  ): Promise<IPublisher> {
-    
-    const trimmedReason = reason.trim();
-
-    if (!trimmedReason) {
-      throw new BadRequestError(PUBLISHER_MESSAGES.REJECTION_REASON_REQUIRED);
+    documentId: string | null,
+  ) {
+    const publisher = await this.findPublisher(publisherId);
+    const document = publisher.registrationDocument;
+    const currentDocumentId = document
+      ? PublisherMapper.toRegistrationDocument(document).id
+      : null;
+    if (documentId !== currentDocumentId) {
+      throw new ConflictError(
+        'The application changed. Refresh it before reviewing',
+      );
     }
 
-    if (
-      !Types.ObjectId.isValid(publisherId) ||
-      !Types.ObjectId.isValid(adminId)
-    ) {
-      throw new BadRequestError(PUBLISHER_MESSAGES.INVALID_PUBLISHER_OR_ADMIN_ID);
-    }
-
-    const publisher = await this._publisherRepository.rejectPending(
-      new Types.ObjectId(publisherId),
+    const reviewed = await this._publisherRepository.rejectPending(
+      publisher._id,
       new Types.ObjectId(adminId),
-      trimmedReason,
+      reason,
+      document?.key,
     );
-
-    if (!publisher) {
+    if (!reviewed) {
       throw new ConflictError(
         PUBLISHER_MESSAGES.APPLICATION_NOT_FOUND_OR_REVIEWED,
       );
     }
-
-    return publisher;
+    return PublisherMapper.toVerificationStatus(reviewed);
   }
 
-  async getMyVerificationStatus(userId: string): Promise<IPublisherVerificationStatusDTO> {
-    if (!Types.ObjectId.isValid(userId)) {
-      throw new BadRequestError(USER_MESSAGES.INVALID_ID);
+  async resubmit(
+    userId: string,
+    data: IPublisherApplicationDTO,
+    file: IPublisherDocumentUpload,
+  ) {
+    const publisher = await this.findPublisherByUserId(userId);
+    const status = publisher.verification.status;
+    const oldDocumentKey = publisher.registrationDocument?.key;
+    if (
+      status !== PublisherVerificationStatus.REJECTED &&
+      !(status === PublisherVerificationStatus.PENDING && !oldDocumentKey)
+    ) {
+      throw new ConflictError(
+        'This publisher application cannot be edited right now',
+      );
     }
 
-    const userIdObj = new Types.ObjectId(userId);
+    const { document, taskId } = await this.stageDocument(publisher._id, file);
+    await mongoose.connection.transaction(async (session) => {
+      const updated = await this._publisherRepository.resubmit(
+        publisher._id,
+        status,
+        oldDocumentKey,
+        data,
+        document,
+        session,
+      );
+      if (!updated) {
+        throw new ConflictError(
+          'The application changed. Refresh your profile and try again',
+        );
+      }
 
-    const publisher = await this._publisherRepository.findByUserId(userIdObj);
+      await this.retainPublisherUpload(taskId, session);
+      if (oldDocumentKey) {
+        await this._cleanupRepository.createMany(
+          [
+            {
+              publisherId: publisher._id,
+              key: oldDocumentKey,
+              reason: StorageCleanupReason.PUBLISHER_DOCUMENT_REPLACED,
+            },
+          ],
+          session,
+        );
+      }
+    });
 
-    if (!publisher) {
+    return this.getMyProfile(userId);
+  }
+
+  async setAccountStatus(publisherId: string, isActive: boolean) {
+    const publisher = await this.findPublisher(publisherId);
+    const user = await this._userRepository.findById(publisher.userId);
+    if (!user || user.role !== UserRole.PUBLISHER) {
       throw new NotFoundError(PUBLISHER_MESSAGES.APPLICATION_NOT_FOUND);
     }
-
-    const verificationStatus: IPublisherVerificationStatusDTO = {
-      status: publisher.verification.status,
-    };
-
-    if (publisher.verification.reason !== undefined) {
-      verificationStatus.reason = publisher.verification.reason;
+    if (user.isActive === isActive) {
+      return { isActive };
     }
 
-    if (publisher.verification.reviewedAt !== undefined) {
-      verificationStatus.reviewedAt = publisher.verification.reviewedAt;
+    const updated = await this._userRepository.updateAccountStatus(
+      user._id,
+      isActive,
+      isActive ? null : new Date(),
+    );
+    if (!updated) {
+      throw new NotFoundError(USER_MESSAGES.NOT_FOUND);
     }
-
-    return verificationStatus;
+    return { isActive: updated.isActive };
   }
 
-  async getMyProfile(userId: string): Promise<IPublisherProfileDTO> {
-    if (!Types.ObjectId.isValid(userId)) {
-      throw new BadRequestError(USER_MESSAGES.INVALID_ID);
-    }
+  async getMyVerificationStatus(userId: string) {
+    return PublisherMapper.toVerificationStatus(
+      await this.findPublisherByUserId(userId),
+    );
+  }
 
-    const userIdObj = new Types.ObjectId(userId);
+  async uploadProfilePhoto(userId: string, file: IPublisherDocumentUpload) {
+    const contentType = validatePublisherPhoto(file);
+    const { publisher, user } = await this.getProfilePhotoOwner(userId);
+    const publicId = randomUUID();
+    const storageKey = `${this.profilePhotoPrefix(publisher._id)}${publicId}`;
+    const task = await this._cleanupRepository.create({
+      publisherId: publisher._id,
+      key: storageKey,
+      reason: StorageCleanupReason.PUBLISHER_PHOTO_ABANDONED,
+      nextAttemptAt: new Date(Date.now() + UPLOAD_CLEANUP_DELAY_MS),
+    });
 
+    await this._storageService.uploadPrivateObject(
+      storageKey,
+      contentType,
+      file.buffer,
+    );
+    await this.saveProfilePhoto(
+      publisher._id,
+      user._id,
+      user.profilepic,
+      { publicId, storageKey },
+      task._id,
+    );
+    return this.getMyProfile(userId);
+  }
+
+  async removeProfilePhoto(userId: string) {
+    const { publisher, user } = await this.getProfilePhotoOwner(userId);
+    await this.saveProfilePhoto(publisher._id, user._id, user.profilepic);
+    return this.getMyProfile(userId);
+  }
+
+  async getMyProfile(userId: string) {
     const [user, publisher] = await Promise.all([
-      this._userRepository.findById(userIdObj),
-      this._publisherRepository.findByUserId(userIdObj),
+      this._userRepository.findById(
+        this.parseId(userId, USER_MESSAGES.INVALID_ID),
+      ),
+      this.findPublisherByUserId(userId),
     ]);
-
     if (!user) {
       throw new NotFoundError(USER_MESSAGES.NOT_FOUND);
     }
 
-    if (!publisher) {
-      throw new NotFoundError(PUBLISHER_MESSAGES.APPLICATION_NOT_FOUND);
-    }
+    const photo = user.profilepic;
+    const photoUrl = photo?.storageKey
+      ? await this._storageService.generateDownloadUrl(
+          photo.storageKey,
+          PROFILE_PHOTO_LINK_LIFETIME_SECONDS,
+        )
+      : photo?.url;
 
-    // Combining the selected fields into the profile response DTO.
     return {
       user: {
         name: user.name,
         email: user.email,
-        ...(user.profilepic?.url && {
-          profilepic: user.profilepic,
+        ...(photo && photoUrl && {
+          profilepic: { publicId: photo.publicId, url: photoUrl },
         }),
       },
       publisher: {
@@ -245,18 +366,162 @@ export class PublisherService implements IPublisherService {
         ...(publisher.organizationName !== undefined && {
           organizationName: publisher.organizationName,
         }),
-        verification: {
-          status: publisher.verification.status,
-          ...(publisher.verification.reason !== undefined && {
-            reason: publisher.verification.reason,
-          }),
-          ...(publisher.verification.reviewedAt !== undefined && {
-            reviewedAt: publisher.verification.reviewedAt,
-          }),
-        },
+        ...(publisher.registrationDocument && {
+          registrationDocument: PublisherMapper.toRegistrationDocument(
+            publisher.registrationDocument,
+          ),
+        }),
+        verification: PublisherMapper.toVerificationStatus(publisher),
         createdAt: publisher.createdAt,
         updatedAt: publisher.updatedAt,
       },
     };
+  }
+
+  private async getProfilePhotoOwner(userId: string) {
+    const publisher = await this.findPublisherByUserId(userId);
+    const user = await this._userRepository.findById(publisher.userId);
+    if (!user || user.role !== UserRole.PUBLISHER) {
+      throw new NotFoundError(USER_MESSAGES.NOT_FOUND);
+    }
+    if (!user.isActive) {
+      throw new ForbiddenError('Your account is currently deactivated');
+    }
+    return { publisher, user };
+  }
+
+  private profilePhotoPrefix(publisherId: Types.ObjectId) {
+    return `publishers/${publisherId.toString()}/private/profile-photo/`;
+  }
+
+  private async saveProfilePhoto(
+    publisherId: Types.ObjectId,
+    userId: Types.ObjectId,
+    previousPhoto: IUser['profilepic'],
+    newPhoto?: IUser['profilepic'],
+    taskId?: Types.ObjectId,
+  ) {
+    await mongoose.connection.transaction(async (session) => {
+      const updatedUser = await this._userRepository.updatePublisherPhoto(
+        userId,
+        previousPhoto?.publicId,
+        newPhoto,
+        session,
+      );
+      if (!updatedUser) {
+        throw new ConflictError('The profile changed. Refresh and try again.');
+      }
+
+      if (taskId) {
+        await this.retainPublisherUpload(taskId, session, 'photo');
+      }
+
+      const previousKey = previousPhoto?.storageKey;
+      if (previousKey?.startsWith(this.profilePhotoPrefix(publisherId))) {
+        await this._cleanupRepository.createMany(
+          [
+            {
+              publisherId,
+              key: previousKey,
+              reason: StorageCleanupReason.PUBLISHER_PHOTO_REMOVED,
+            },
+          ],
+          session,
+        );
+      }
+    });
+  }
+
+  private async stageDocument(
+    publisherId: Types.ObjectId,
+    file: IPublisherDocumentUpload,
+  ) {
+    const validatedFile = validateRegistrationDocument(file);
+    const document: IRegistrationDocument = {
+      ...validatedFile,
+      key: `publishers/${publisherId.toString()}/private/registration/${randomUUID()}`,
+      uploadedAt: new Date(),
+    };
+
+    // Keep a durable cleanup task until the transaction adopts the object.
+    const task = await this._cleanupRepository.create({
+      publisherId,
+      key: document.key,
+      reason: StorageCleanupReason.PUBLISHER_DOCUMENT_ABANDONED,
+      nextAttemptAt: new Date(Date.now() + UPLOAD_CLEANUP_DELAY_MS),
+    });
+    await this._storageService.uploadPrivateObject(
+      document.key,
+      document.contentType,
+      file.buffer,
+    );
+    return { document, taskId: task._id };
+  }
+
+  private async retainPublisherUpload(
+    taskId: Types.ObjectId,
+    session: ClientSession,
+    fileLabel = 'document',
+  ) {
+    if (
+      !(await this._cleanupRepository.cancelStagedPublisherUpload(
+        taskId,
+        session,
+      ))
+    ) {
+      throw new ConflictError(
+        `The upload expired. Please upload the ${fileLabel} again`,
+      );
+    }
+  }
+
+  private async signRegistrationDocument(document?: IRegistrationDocument) {
+    if (!document || !(await this.documentExists(document))) {
+      throw new NotFoundError('Registration document is unavailable');
+    }
+
+    return {
+      documentId: PublisherMapper.toRegistrationDocument(document).id,
+      url: await this._storageService.generateDownloadUrl(
+        document.key,
+        DOCUMENT_LINK_LIFETIME_SECONDS,
+        `inline; filename="${registrationDocumentFilename(document.contentType)}"`,
+      ),
+    };
+  }
+
+  private async documentExists(document: IRegistrationDocument) {
+    const metadata = await this._storageService.getObjectMetadata(document.key);
+    return (
+      metadata?.contentLength === document.sizeBytes &&
+      metadata.contentType === document.contentType
+    );
+  }
+
+  private async findPublisher(publisherId: string) {
+    const publisher = await this._publisherRepository.findById(
+      this.parseId(publisherId, PUBLISHER_MESSAGES.INVALID_ID),
+    );
+    if (!publisher) {
+      throw new NotFoundError(PUBLISHER_MESSAGES.APPLICATION_NOT_FOUND);
+    }
+    return publisher;
+  }
+
+  private async findPublisherByUserId(userId: string) {
+    const publisher = await this._publisherRepository.findByUserId(
+      this.parseId(userId, USER_MESSAGES.INVALID_ID),
+    );
+    if (!publisher) {
+      throw new NotFoundError(PUBLISHER_MESSAGES.APPLICATION_NOT_FOUND);
+    }
+    return publisher;
+  }
+
+  private parseId(id: string, message: string) {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestError(message);
+    }
+    return new Types.ObjectId(id);
   }
 }

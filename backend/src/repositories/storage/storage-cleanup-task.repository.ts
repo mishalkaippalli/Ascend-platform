@@ -16,7 +16,7 @@ import type {
   IStorageCleanupTask,
 } from '../../models/storage/storage-cleanup-task.model';
 
-import { StorageCleanupStatus } from '../../types/storage.types';
+import { StorageCleanupReason, StorageCleanupStatus } from '../../types/storage.types';
 
 import { BaseRepository } from '../base.repository';
 
@@ -46,6 +46,22 @@ export class StorageCleanupTaskRepository
       session,
       ordered: true,
     });
+  }
+
+  async cancelStagedPublisherUpload(taskId: Types.ObjectId, session: ClientSession): Promise<boolean> {
+    const result = await StorageCleanupTask.deleteOne({
+      _id: taskId,
+      reason: {
+        $in: [
+          StorageCleanupReason.PUBLISHER_DOCUMENT_ABANDONED,
+          StorageCleanupReason.PUBLISHER_PHOTO_ABANDONED,
+        ],
+      },
+      status: StorageCleanupStatus.PENDING,
+      nextAttemptAt: { $gt: new Date() },
+    }, { session });
+
+    return result.deletedCount === 1;
   }
 
   // ==========================================

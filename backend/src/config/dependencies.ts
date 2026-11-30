@@ -142,6 +142,8 @@ const publisherService: IPublisherService = new PublisherService(
   passwordHasher,
   otpService,
   emailService,
+  storageService,
+  storageCleanupTaskRepository,
 );
 
 const bookChapterService: IBookChapterService = new BookChapterService(
@@ -204,7 +206,7 @@ export const authorController = new AuthorController(authorService);
 // Middleware
 // --------------------------------------------------
 
-const authenticateMiddleware = new AuthenticateMiddleware(tokenService);
+const authenticateMiddleware = new AuthenticateMiddleware(tokenService, userRepository);
 
 const authorizationMiddleware = new AuthorizationMiddleware();
 

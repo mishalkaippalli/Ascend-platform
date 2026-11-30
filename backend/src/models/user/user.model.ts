@@ -9,7 +9,8 @@ export interface IUser {
 
   profilepic?: {
     publicId: string;
-    url: string;
+    url?: string;
+    storageKey?: string;
   };
 
   role: UserRole;
@@ -52,6 +53,10 @@ const userSchema = new Schema<IUser>(
       },
 
       url: {
+        type: String,
+      },
+
+      storageKey: {
         type: String,
       },
     },

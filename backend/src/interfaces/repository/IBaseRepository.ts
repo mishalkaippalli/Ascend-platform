@@ -1,11 +1,11 @@
-import { HydratedDocument, Types } from 'mongoose';
+import { ClientSession, HydratedDocument, Types } from 'mongoose';
 
 export interface IBaseRepository<
   TEntity extends object,
   TCreate extends Partial<TEntity>,
   TUpdate extends Partial<TEntity>,
 > {
-  create(data: TCreate): Promise<HydratedDocument<TEntity>>;
+  create(data: TCreate, session?: ClientSession): Promise<HydratedDocument<TEntity>>;
 
   findById(id: Types.ObjectId): Promise<HydratedDocument<TEntity> | null>;
 

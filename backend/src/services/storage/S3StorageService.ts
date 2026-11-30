@@ -38,15 +38,30 @@ export class S3StorageService implements IStorageService {
   async generateDownloadUrl(
     key: string,
     expiresInSeconds: number,
+    disposition?: string,
   ): Promise<string> {
     const command = new GetObjectCommand({
       Bucket: this._bucketName,
       Key: key,
+      ...(disposition && {
+        ResponseContentDisposition: disposition,
+        ResponseCacheControl: 'private, no-store',
+      }),
     });
 
     return getSignedUrl(this._s3Client, command, {
       expiresIn: expiresInSeconds,
     });
+  }
+
+  async uploadPrivateObject(key: string, contentType: string, body: Buffer): Promise<void> {
+    await this._s3Client.send(new PutObjectCommand({
+      Bucket: this._bucketName,
+      Key: key,
+      ContentType: contentType,
+      CacheControl: 'private, no-store',
+      Body: body,
+    }), { abortSignal: AbortSignal.timeout(60_000) });
   }
 
   async getObjectMetadata(
