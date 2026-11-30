@@ -7,7 +7,8 @@ import {
 } from '../../types/storage.types';
 
 export interface IStorageCleanupTask {
-  bookId: Types.ObjectId;
+  bookId?: Types.ObjectId;
+  publisherId?: Types.ObjectId;
   chapterNumber?: number;
 
   key: string;
@@ -33,7 +34,17 @@ const storageCleanupTaskSchema = new Schema<IStorageCleanupTask>(
     bookId: {
       type: Schema.Types.ObjectId,
       ref: 'Book',
-      required: true,
+      required: function (this: IStorageCleanupTask) {
+        return !this.publisherId;
+      },
+    },
+
+    publisherId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Publisher',
+      required: function (this: IStorageCleanupTask) {
+        return !this.bookId;
+      },
     },
 
     chapterNumber: {

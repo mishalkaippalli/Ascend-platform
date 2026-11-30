@@ -1,4 +1,4 @@
-import { HydratedDocument, Model, Types } from 'mongoose';
+import { ClientSession, HydratedDocument, Model, Types } from 'mongoose';
 
 import { IBaseRepository } from '../interfaces/repository/IBaseRepository';
 
@@ -10,7 +10,10 @@ export abstract class BaseRepository<
   
   protected constructor(protected readonly _model: Model<TEntity>) {}
 
-  async create(data: TCreate): Promise<HydratedDocument<TEntity>> {
+  async create(data: TCreate, session?: ClientSession): Promise<HydratedDocument<TEntity>> {
+    if (session) {
+      return new this._model(data).save({ session });
+    }
     return this._model.create(data);
   }
 

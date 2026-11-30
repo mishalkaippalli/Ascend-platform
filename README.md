@@ -218,6 +218,20 @@ npm run dev
 
 Use the local URL printed by Vite to access the application.
 
+### Publisher verification
+
+Deploy the backend and frontend together. Publisher signup now sends a multipart form with one registration document. MongoDB must support transactions, and the upload request limit at any reverse proxy must allow a 10 MB file plus the multipart form fields.
+
+Keep `publishers/*/private/registration/*` outside public S3 and CDN access. Grant the backend permission to upload, read, and delete objects in that prefix. Admins view documents in a browser tab through signed URLs that expire after 60 seconds. Existing approvals carry forward, and publishers with older pending applications can submit their document from their profile.
+
+Run the publisher integration test against a local MongoDB replica set. The test creates a disposable database and substitutes S3, Redis OTP, and email delivery.
+
+```bash
+cd backend
+PUBLISHER_TEST_MONGO_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0' \
+  node --import tsx --test src/tests/publisher-workflow.spec.ts
+```
+
 ## Future Direction
 
 Ascend's initial release focuses exclusively on books. The architecture may be extended in the future to support additional content types, such as articles and podcasts, without making them part of the current MVP.

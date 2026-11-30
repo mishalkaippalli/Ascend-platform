@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import { ClientSession, Types } from 'mongoose';
 
 import {
   CreateUserData,
@@ -7,6 +7,7 @@ import {
 } from '../interfaces/repository/IUserRepository';
 
 import { IUser, User } from '../models/user/user.model';
+import { UserRole } from '../types/auth.types';
 
 import { BaseRepository } from './base.repository';                                                   /**
  * Passes User-specific types to the generic BaseRepository template:
@@ -62,6 +63,26 @@ export class UserRepository
       .exec();
   }
 
+  async updatePublisherPhoto(
+    userId: Types.ObjectId,
+    expectedPhotoId: string | undefined,
+    photo: IUser['profilepic'],
+    session: ClientSession,
+  ) {
+    return this._model
+      .findOneAndUpdate(
+        {
+          _id: userId,
+          role: UserRole.PUBLISHER,
+          isActive: true,
+          'profilepic.publicId': expectedPhotoId ?? { $exists: false },
+        },
+        photo ? { $set: { profilepic: photo } } : { $unset: { profilepic: 1 } },
+        { session, returnDocument: 'after', runValidators: true },
+      )
+      .exec();
+  }
+
   async updateAccountStatus(
     userId: Types.ObjectId,
     isActive: boolean,
@@ -75,7 +96,7 @@ export class UserRepository
           deactivatedAt,
         },
         {
-          new: true,
+          returnDocument: 'after',
           runValidators: true,
         },
       )

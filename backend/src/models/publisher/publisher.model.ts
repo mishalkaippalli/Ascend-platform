@@ -7,10 +7,19 @@ import {
 
 import type { UserDocument } from '../user/user.model';
 
+export interface IRegistrationDocument {
+  key: string;
+  originalFilename: string;
+  contentType: string;
+  sizeBytes: number;
+  uploadedAt: Date;
+}
+
 export interface IPublisher {
   userId: Types.ObjectId;
   publisherType: PublisherType;
   organizationName?: string;
+  registrationDocument?: IRegistrationDocument;
 
   verification: {
     status: PublisherVerificationStatus;
@@ -21,6 +30,17 @@ export interface IPublisher {
   createdAt: Date;
  updatedAt: Date;
 }
+
+const registrationDocumentSchema = new Schema<IRegistrationDocument>(
+  {
+    key: { type: String, required: true },
+    originalFilename: { type: String, required: true },
+    contentType: { type: String, required: true },
+    sizeBytes: { type: Number, required: true },
+    uploadedAt: { type: Date, required: true },
+  },
+  { _id: false },
+);
 
 const publisherSchema = new Schema<IPublisher>(
   {
@@ -41,6 +61,8 @@ const publisherSchema = new Schema<IPublisher>(
       type: String,
       trim: true,
     },
+
+    registrationDocument: registrationDocumentSchema,
 
     verification: {
       status: {
@@ -82,4 +104,19 @@ export type PopulatedPublisherDocument = Omit<
   'userId'
 > & {
   userId: UserDocument;
+};
+
+export type PublisherAdminRow = Pick<
+  PublisherDocument,
+  | '_id'
+  | 'publisherType'
+  | 'organizationName'
+  | 'registrationDocument'
+  | 'verification'
+  | 'createdAt'
+> & {
+  userId: Pick<
+    UserDocument,
+    '_id' | 'name' | 'email' | 'emailVerified' | 'isActive' | 'createdAt'
+  >;
 };

@@ -19,7 +19,10 @@ export interface IStorageService {
   generateDownloadUrl(
     key: string,
     expiresInSeconds: number,
+    disposition?: string,
   ): Promise<string>;
+
+  uploadPrivateObject(key: string, contentType: string, body: Buffer): Promise<void>;
 
   // Check whether the uploaded object exists and retrieve its metadata.
   getObjectMetadata(

@@ -1,7 +1,9 @@
 import { ROUTES } from '../constants/routes';
 import { Router } from 'express';
 import { validate } from '../middlewares/validate.middleware';
-import { publisherSignupSchema } from '../validators/publisher.validator';
+import { publisherApplicationSchema, publisherSignupSchema } from '../validators/publisher.validator';
+import { uploadPublisherDocument } from '../middlewares/publisher-document.middleware';
+import { uploadPublisherPhoto } from '../middlewares/publisher-photo.middleware';
 import {
   authenticateMiddleware,
   authorizationMiddleware,
@@ -17,6 +19,7 @@ const router = Router();
 // Publisher registration
 router.post(
   ROUTES.PUBLISHERS.SIGNUP,
+  uploadPublisherDocument,
   validate(publisherSignupSchema),
   publisherController.signup.bind(publisherController),
 );
@@ -33,6 +36,37 @@ router.get(
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.PUBLISHER),
   publisherController.getMyProfile.bind(publisherController),
+);
+
+router.get(
+  ROUTES.PUBLISHERS.MY_REGISTRATION_DOCUMENT,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.PUBLISHER),
+  publisherController.getMyRegistrationDocument.bind(publisherController),
+);
+
+router.put(
+  ROUTES.PUBLISHERS.MY_PHOTO,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.PUBLISHER),
+  uploadPublisherPhoto,
+  publisherController.uploadProfilePhoto.bind(publisherController),
+);
+
+router.delete(
+  ROUTES.PUBLISHERS.MY_PHOTO,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.PUBLISHER),
+  publisherController.removeProfilePhoto.bind(publisherController),
+);
+
+router.post(
+  ROUTES.PUBLISHERS.RESUBMIT_VERIFICATION,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.PUBLISHER),
+  uploadPublisherDocument,
+  validate(publisherApplicationSchema),
+  publisherController.resubmit.bind(publisherController),
 );
 
 router.get(

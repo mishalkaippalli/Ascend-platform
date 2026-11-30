@@ -5,6 +5,14 @@ export type PublisherVerificationStatus =
   | 'approved'
   | 'rejected'
 
+export interface PublisherRegistrationDocument {
+  id: string
+  originalFilename: string
+  contentType: string
+  sizeBytes: number
+  uploadedAt: string
+}
+
 // The user is populated when fetching pending applications.
 export interface PublisherUser {
   _id: string
@@ -21,6 +29,7 @@ export interface PendingPublisher {
   userId: PublisherUser
   publisherType: PublisherType
   organizationName?: string
+  registrationDocument?: PublisherRegistrationDocument
   verification: {
     status: PublisherVerificationStatus
     reason?: string
@@ -40,4 +49,5 @@ export interface ApiResponse<T> {
 
 export interface RejectPublisherDTO {
   reason: string
+  documentId: string | null
 }

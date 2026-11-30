@@ -11,6 +11,7 @@ function VerifyOtpPage() {
   const location = useLocation() // Reads temporary navigation state passed from SignupPage.
   const navigate = useNavigate() // Allows navigation without clicking a Link.
   const email = location.state?.email
+  const otpDeliveryFailed = location.state?.otpSent === false
 
   const [otp, setOtp] = useState('')
   const inputRefs = useRef<Array<HTMLInputElement | null>>([])
@@ -19,8 +20,9 @@ function VerifyOtpPage() {
   const [serverError, setServerError] = useState('') // Stores errors returned by the backend during OTP verification.
   const [isLoading, setIsLoading] = useState(false)
   const [isResending, setIsResending] = useState(false)
-  const [resendCooldown, setResendCooldown] = useState(60)
+  const [resendCooldown, setResendCooldown] = useState(otpDeliveryFailed ? 0 : 60)
   const [resendMessage, setResendMessage] = useState('')
+  const [otpSent, setOtpSent] = useState(!otpDeliveryFailed)
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -68,6 +70,7 @@ function VerifyOtpPage() {
       // Resend an OTP specifically for email verification.
       const response = await resendOtp(email, 'email_verification')
       setResendMessage(response.message)
+      setOtpSent(true)
       setResendCooldown(30)
     } catch (error) {
       if (axios.isAxiosError(error)) {
@@ -113,7 +116,9 @@ function VerifyOtpPage() {
           </h1>
 
           <p className="mt-3 text-base text-secondary">
-            We sent a 6-digit verification code to{' '}
+            {otpSent
+              ? 'We sent a 6-digit verification code to '
+              : 'Use Resend code to request a verification code for '}
             <span className="font-medium text-primary">{email}</span>
           </p>
 

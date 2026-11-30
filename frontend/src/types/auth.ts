@@ -33,6 +33,7 @@ export interface PublisherSignupResponseDTO {
   organizationName?: string
   verificationStatus: PublisherVerificationStatus
   emailVerified: boolean
+  otpSent: boolean
 }
 
 export interface ApiResponse<T> {

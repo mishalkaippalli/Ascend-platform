@@ -1,17 +1,26 @@
 import type { ClientSession, Types } from 'mongoose';
 
 import type { IBaseRepository } from '../IBaseRepository';
+import type { StorageCleanupReason } from '../../../types/storage.types';
 
 import type {
   IStorageCleanupTask,
   StorageCleanupTaskDocument,
 } from '../../../models/storage/storage-cleanup-task.model';
 
-export type ICreateStorageCleanupTask = Pick<
-  IStorageCleanupTask,
-  'bookId' | 'key' | 'reason'
-> &
-  Partial<Pick<IStorageCleanupTask, 'chapterNumber'>>;
+export type ICreateStorageCleanupTask = Pick<IStorageCleanupTask, 'key'> & (
+  | {
+      bookId: Types.ObjectId;
+      chapterNumber?: number;
+      reason: StorageCleanupReason;
+    }
+  | {
+      publisherId: Types.ObjectId;
+      reason:
+        | StorageCleanupReason.PUBLISHER_DOCUMENT_REPLACED
+        | StorageCleanupReason.PUBLISHER_PHOTO_REMOVED;
+    }
+);
 
 export interface IStorageCleanupRetryUpdate {
   taskId: Types.ObjectId;
@@ -35,6 +44,8 @@ export interface IStorageCleanupTaskRepository
     tasks: ICreateStorageCleanupTask[],
     session: ClientSession,
   ): Promise<StorageCleanupTaskDocument[]>;
+
+  cancelStagedPublisherUpload(taskId: Types.ObjectId, session: ClientSession): Promise<boolean>;
 
   claimReadyTasks(
     limit: number,

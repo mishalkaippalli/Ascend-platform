@@ -225,6 +225,10 @@ export class AuthService implements IAuthService {
       throw new UnauthorizedError(USER_MESSAGES.NOT_FOUND);
     }
 
+    if (user.role === UserRole.PUBLISHER && !user.isActive) {
+      throw new ForbiddenError('Your account is currently deactivated');
+    }
+
     const newTokenId = randomUUID();
 
     const newRefreshToken =

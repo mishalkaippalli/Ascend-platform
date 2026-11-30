@@ -5,6 +5,8 @@ import axios from 'axios'
 
 import { publisherSignup } from '../../services/publisher/publisherService'
 import { publisherSignupSchema } from '../../schemas/authSchema'
+import { validatePublisherDocument } from '../../schemas/publisherDocumentSchema'
+import RegistrationDocumentInput from '../../components/publisher/RegistrationDocumentInput'
 import type { PublisherSignupDTO } from '../../types/auth'
 
 function PublisherSignupPage() {
@@ -16,6 +18,8 @@ function PublisherSignupPage() {
     'individual' | 'organization'
   >('individual')
   const [organizationName, setOrganizationName] = useState('')
+  const [document, setDocument] = useState<File | null>(null)
+  const [documentError, setDocumentError] = useState<string>()
 
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -51,6 +55,10 @@ function PublisherSignupPage() {
       publisherType,
       organizationName,
     })
+    const fileError = document
+      ? validatePublisherDocument(document)
+      : 'Upload your publisher registration document.'
+    setDocumentError(fileError)
 
     if (!result.success) {
       const fieldErrors: {
@@ -83,6 +91,7 @@ function PublisherSignupPage() {
     }
 
     setErrors({})
+    if (!document || fileError) return
     setIsLoading(true)
 
     // Include organizationName only for organization publishers.
@@ -98,12 +107,13 @@ function PublisherSignupPage() {
     }
 
     try {
-      const response = await publisherSignup(publisherData)
+      const response = await publisherSignup(publisherData, document)
 
       // Reuse the existing OTP verification flow.
       navigate('/verify-otp', {
         state: {
           email: response.email,
+          otpSent: response.otpSent,
         },
       })
     } catch (error) {
@@ -308,6 +318,16 @@ function PublisherSignupPage() {
               )}
             </div>
           )}
+
+          <RegistrationDocumentInput
+            file={document}
+            error={documentError}
+            disabled={isLoading}
+            onChange={(file) => {
+              setDocument(file)
+              setDocumentError(file ? validatePublisherDocument(file) : undefined)
+            }}
+          />
 
           {/* Password */}
           <div>

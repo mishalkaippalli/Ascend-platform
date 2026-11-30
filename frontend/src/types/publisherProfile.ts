@@ -1,3 +1,5 @@
+import type { PublisherRegistrationDocument, PublisherType } from './publisherVerification'
+
 export type PublisherVerificationStatus =
   | 'pending'
   | 'approved'
@@ -19,8 +21,9 @@ export interface PublisherProfileUser {
 }
 
 export interface PublisherProfileDetails {
-  publisherType: 'individual' | 'organization'
+  publisherType: PublisherType
   organizationName?: string
+  registrationDocument?: PublisherRegistrationDocument
   verification: PublisherVerification
   createdAt: string
   updatedAt: string
