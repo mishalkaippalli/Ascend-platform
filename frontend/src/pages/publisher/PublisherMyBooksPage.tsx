@@ -24,6 +24,7 @@ import type {
 const statusLabels: Record<PublisherBookStatus, string> = {
   draft: 'Draft',
   pending_review: 'Under review',
+  approved: 'Verified · Awaiting publication',
   rejected: 'Rejected',
   published: 'Published',
 }
@@ -31,6 +32,7 @@ const statusLabels: Record<PublisherBookStatus, string> = {
 const statusStyles: Record<PublisherBookStatus, string> = {
   draft: 'border border-border bg-background text-secondary',
   pending_review: 'bg-accent-soft text-accent',
+  approved: 'bg-accent-soft text-primary',
   rejected: 'border border-border bg-surface text-primary',
   published: 'bg-accent-soft text-accent',
 }
@@ -206,6 +208,7 @@ function PublisherMyBooksPage() {
               <option value="">All statuses</option>
               <option value="draft">Draft</option>
               <option value="pending_review">Under review</option>
+              <option value="approved">Verified · Awaiting publication</option>
               <option value="rejected">Rejected</option>
               <option value="published">Published</option>
             </select>

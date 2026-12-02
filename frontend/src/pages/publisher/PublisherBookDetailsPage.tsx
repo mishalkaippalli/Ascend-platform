@@ -46,6 +46,7 @@ import BookChapterManagement from '../../components/publisher/books/BookChapterM
 const statusLabels: Record<PublisherBookStatus, string> = {
   draft: 'Draft',
   pending_review: 'Under review',
+  approved: 'Verified · Awaiting publication',
   rejected: 'Rejected',
   published: 'Published',
 }
@@ -53,8 +54,17 @@ const statusLabels: Record<PublisherBookStatus, string> = {
 const statusStyles: Record<PublisherBookStatus, string> = {
   draft: 'border border-border bg-background text-secondary',
   pending_review: 'bg-accent-soft text-accent',
+  approved: 'bg-accent-soft text-primary',
   rejected: 'border border-border bg-surface text-primary',
   published: 'bg-accent-soft text-accent',
+}
+
+const statusDescriptions: Record<PublisherBookStatus, string> = {
+  draft: 'You can continue editing before submitting it for verification.',
+  pending_review: 'Your book is awaiting admin verification.',
+  approved: 'The verifying admin can now publish it.',
+  rejected: 'Make the requested changes and submit it again when ready.',
+  published: 'Your book has been published.',
 }
 
 interface BookFormState {
@@ -1016,13 +1026,7 @@ function PublisherBookDetailsPage() {
                     </p>
                     <p className="mt-1 text-sm">
                       Status: <span className="font-semibold">{statusLabels[book.status]}</span>.
-                      {book.status === 'draft'
-                        ? ' You can continue editing before submitting it for verification.'
-                        : book.status === 'rejected'
-                          ? ' Make the requested changes and submit it again when ready.'
-                          : book.status === 'pending_review'
-                            ? ' Your book is awaiting admin verification.'
-                            : ' Your book has been published.'}
+                      {' '}{statusDescriptions[book.status]}
                     </p>
                     <p className="mt-1 break-all text-xs">Book ID: {book.id}</p>
                   </div>

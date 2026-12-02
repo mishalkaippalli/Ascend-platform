@@ -5,14 +5,22 @@ import {
   IFindPublisherBooksOptions,
   IPaginatedBooksResult,
 } from '../../interfaces/repository/IBookRepository';
-import type { ClientSession } from 'mongoose';
+import type { ClientSession, PipelineStage } from 'mongoose';
+
+import type {
+  IGetAdminBooksQueryDTO,
+  IGetAdminBooksResultDTO,
+} from '../../dtos/admin-book.dto';
 
 import {
+  type BookReviewDecision,
   BookStatus,
   ChatbotIndexingStatus,
 } from '../../types/book.types';
 
 import { Book, BookDocument, IBook } from '../../models/book/book.model';
+import { Publisher } from '../../models/publisher/publisher.model';
+import { User } from '../../models/user/user.model';
 import { BaseRepository } from '../base.repository';
 
 
@@ -129,6 +137,78 @@ export class BookRepository
     };
   }
 
+  async findAdminBooks(
+    query: IGetAdminBooksQueryDTO,
+  ): Promise<{ books: IGetAdminBooksResultDTO['books']; total: number }> {
+    const { page, limit, status, search } = query;
+    const skip = Math.min((page - 1) * limit, Number.MAX_SAFE_INTEGER);
+    const title = search
+      ? new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+      : undefined;
+
+    const pipeline: PipelineStage[] = [
+      { $match: { status, ...(title && { title }) } },
+      { $sort: { submittedAt: 1, _id: 1 } },
+      {
+        $facet: {
+          books: [
+            { $skip: skip },
+            { $limit: limit },
+            {
+              $lookup: {
+                from: Publisher.collection.name,
+                localField: 'publisherId',
+                foreignField: '_id',
+                as: 'publisherProfile',
+              },
+            },
+            {
+              $lookup: {
+                from: User.collection.name,
+                localField: 'publisherProfile.userId',
+                foreignField: '_id',
+                as: 'publisherUser',
+              },
+            },
+            {
+              $project: {
+                _id: 0,
+                id: { $toString: '$_id' },
+                title: 1,
+                status: 1,
+                submittedAt: { $ifNull: ['$submittedAt', null] },
+                publisher: {
+                  id: { $toString: '$publisherId' },
+                  name: {
+                    $ifNull: [
+                      { $arrayElemAt: ['$publisherProfile.organizationName', 0] },
+                      { $arrayElemAt: ['$publisherUser.name', 0] },
+                      null,
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+          count: [{ $count: 'total' }],
+        },
+      },
+    ];
+
+    const [result] = await this._model
+      .aggregate<{
+        books: IGetAdminBooksResultDTO['books'];
+        count: { total: number }[];
+      }>(pipeline)
+      .allowDiskUse(true)
+      .exec();
+
+    return {
+      books: result?.books ?? [],
+      total: result?.count[0]?.total ?? 0,
+    };
+  }
+
   async decrementChapterCountAndInvalidateChatbot(
     bookId: Types.ObjectId,
     publisherId: Types.ObjectId,
@@ -160,5 +240,40 @@ export class BookRepository
         },
       )
       .exec();
+  }
+
+  async applyReviewDecision(
+    bookId: Types.ObjectId,
+    adminId: Types.ObjectId,
+    submissionCount: number,
+    decision: BookReviewDecision,
+  ): Promise<BookDocument | null> {
+    const filter = { _id: bookId, submissionCount };
+    const now = new Date();
+    const options = { returnDocument: 'after', runValidators: true } as const;
+
+    if (decision.action === 'publish') {
+      return this._model.findOneAndUpdate(
+        { ...filter, status: BookStatus.APPROVED, reviewedBy: adminId },
+        { $set: { status: BookStatus.PUBLISHED, publishedAt: now } },
+        options,
+      ).exec();
+    }
+
+    const reviewFields = { reviewedBy: adminId, reviewedAt: now };
+    const update =
+      decision.action === 'reject'
+        ? {
+            ...reviewFields,
+            status: BookStatus.REJECTED,
+            rejectionReason: decision.reason,
+          }
+        : { ...reviewFields, status: BookStatus.APPROVED };
+
+    return this._model.findOneAndUpdate(
+      { ...filter, status: BookStatus.PENDING_REVIEW },
+      { $set: update },
+      options,
+    ).exec();
   }
 }

@@ -2,6 +2,7 @@
 export type PublisherBookStatus =
   | 'draft'
   | 'pending_review'
+  | 'approved'
   | 'rejected'
   | 'published'
 

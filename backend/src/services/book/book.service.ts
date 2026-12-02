@@ -3,6 +3,13 @@ import slugify from 'slugify';
 import mongoose, { Types } from 'mongoose';
 
 import type {
+  IAdminBookDetailsDTO,
+  IGetAdminBooksQueryDTO,
+  IGetAdminBooksResultDTO,
+  IReviewBookDTO,
+  IReviewBookResultDTO,
+} from '../../dtos/admin-book.dto';
+import type {
   ICreateBookDTO,
   ICreateBookResponseDTO,
   ISubmitBookResponseDTO,
@@ -10,6 +17,7 @@ import type {
   IUpdateBookResponseDTO,
 } from '../../dtos/book.dto';
 import type { IPublisherRepository } from '../../interfaces/repository/IPublisherRepository';
+import type { IUserRepository } from '../../interfaces/repository/IUserRepository';
 import type { IBookChapterRepository } from '../../interfaces/repository/IBookChapterRepository';
 import type {
   IBookService,
@@ -22,6 +30,7 @@ import { StorageCleanupReason } from '../../types/storage.types';
 import { PublisherVerificationStatus } from '../../types/publisher.types';
 
 import { BadRequestError } from '../../errors/bad-request.error';
+import { ConflictError } from '../../errors/conflict.error';
 import { ForbiddenError } from '../../errors/forbidden.error';
 import { NotFoundError } from '../../errors/not-found.error';
 
@@ -66,6 +75,7 @@ export class BookService implements IBookService {
     private readonly _bookChapterRepository: IBookChapterRepository,
     private readonly _categoryRepository: ICategoryRepository,
     private readonly _storageCleanupTaskRepository: IStorageCleanupTaskRepository,
+    private readonly _userRepository: IUserRepository,
   ) {}
 
   async deleteBook(
@@ -1056,6 +1066,137 @@ export class BookService implements IBookService {
     }
   }
 
+  async getAdminBooks(
+    query: IGetAdminBooksQueryDTO,
+  ): Promise<IGetAdminBooksResultDTO> {
+    const { books, total } = await this._bookRepository.findAdminBooks(query);
+
+    return {
+      books,
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.ceil(total / query.limit),
+      },
+    };
+  }
+
+  async getAdminBookDetails(bookId: string): Promise<IAdminBookDetailsDTO> {
+    if (!Types.ObjectId.isValid(bookId)) {
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_ID);
+    }
+
+    const book = await this._bookRepository.findById(new Types.ObjectId(bookId));
+    if (!book || book.status === BookStatus.DRAFT) {
+      throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
+    }
+
+    const [details, publisher, authors, categories, chapters, reviewer] =
+      await Promise.all([
+        this.toBookDetails(book),
+        this._publisherRepository.findById(book.publisherId),
+        Promise.all(
+          book.authorIds.map((id) =>
+            this._authorRepository.findByIdAndPublisherId(id, book.publisherId),
+          ),
+        ),
+        Promise.all(
+          book.categoryIds.map((id) => this._categoryRepository.findById(id)),
+        ),
+        this._bookChapterRepository.findByBookId(book._id),
+        book.reviewedBy ? this._userRepository.findById(book.reviewedBy) : null,
+      ]);
+
+    const publisherName =
+      publisher?.organizationName ??
+      (publisher ? (await this._userRepository.findById(publisher.userId))?.name : null);
+
+    return {
+      ...details,
+      status: book.status,
+      publisher: { id: book.publisherId.toString(), name: publisherName ?? null },
+      authors: authors.flatMap((author) =>
+        author ? [{ id: author._id.toString(), name: author.name }] : [],
+      ),
+      categories: categories.flatMap((category) =>
+        category ? [{ id: category._id.toString(), name: category.name }] : [],
+      ),
+      chapters: chapters.map((chapter) => ({
+        id: chapter._id.toString(),
+        chapterNumber: chapter.chapterNumber,
+        title: chapter.title,
+        ...(chapter.summary !== undefined ? { summary: chapter.summary } : {}),
+      })),
+      reviewedBy: book.reviewedBy?.toString() ?? null,
+      reviewerName: reviewer?.name ?? null,
+    };
+  }
+
+  async reviewBook(
+    adminId: Types.ObjectId,
+    bookId: string,
+    review: IReviewBookDTO,
+  ): Promise<IReviewBookResultDTO> {
+    if (!Types.ObjectId.isValid(bookId)) {
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_ID);
+    }
+
+    const { submissionCount } = review;
+    if (!Number.isSafeInteger(submissionCount) || submissionCount < 1) {
+      throw new BadRequestError('Submission count must be a positive integer.');
+    }
+
+    let decision = review;
+    if (review.action === 'reject') {
+      const reason = review.reason.trim();
+      if (!reason || reason.length > 1000) {
+        throw new BadRequestError(
+          'Rejection reason must be 1 to 1,000 characters.',
+        );
+      }
+      decision = { ...review, reason };
+    }
+
+    const id = new Types.ObjectId(bookId);
+    const reviewed = await this._bookRepository.applyReviewDecision(
+      id,
+      adminId,
+      submissionCount,
+      decision,
+    );
+
+    if (!reviewed) {
+      const current = await this._bookRepository.findById(id);
+      if (!current) {
+        throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
+      }
+      if (
+        review.action === 'publish' &&
+        current.submissionCount === submissionCount &&
+        current.status === BookStatus.APPROVED &&
+        !current.reviewedBy?.equals(adminId)
+      ) {
+        throw new ForbiddenError(
+          'Only the admin who verified this book can publish it.',
+        );
+      }
+      throw new ConflictError(
+        'This action is unavailable for the current book submission. Refresh and try again.',
+      );
+    }
+
+    return {
+      id: reviewed._id.toString(),
+      status: reviewed.status,
+      submissionCount: reviewed.submissionCount,
+      reviewedBy: reviewed.reviewedBy?.toString() ?? null,
+      reviewedAt: reviewed.reviewedAt ?? null,
+      rejectionReason: reviewed.rejectionReason ?? null,
+      publishedAt: reviewed.publishedAt ?? null,
+    };
+  }
+
   async getPublisherBooks(
     userId: Types.ObjectId,
     options: IGetPublisherBooksQueryDTO,
@@ -1141,6 +1282,12 @@ export class BookService implements IBookService {
       throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
     }
 
+    return this.toBookDetails(book);
+  }
+
+  private async toBookDetails(
+    book: BookDocument,
+  ): Promise<IPublisherBookDetailsDTO> {
     const [
       coverImageUrl,
       promotionalVideoUrl,

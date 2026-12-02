@@ -162,6 +162,7 @@ const bookService: IBookService = new BookService(
   bookChapterRepository,
   categoryRepository,
   storageCleanupTaskRepository,
+  userRepository,
 );
 
 const categoryService: ICategoryService = new CategoryService(

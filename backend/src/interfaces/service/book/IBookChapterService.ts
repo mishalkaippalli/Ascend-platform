@@ -50,6 +50,11 @@ export interface IBookChapterService {
     chapterNumber: number,
   ): Promise<IBookChapterDetailsDTO>;
 
+  getAdminChapterByNumber(
+    bookId: Types.ObjectId,
+    chapterNumber: number,
+  ): Promise<IBookChapterDetailsDTO>;
+
   generateChapterMediaUploadUrl(
     userId: Types.ObjectId,
     bookId: Types.ObjectId,
