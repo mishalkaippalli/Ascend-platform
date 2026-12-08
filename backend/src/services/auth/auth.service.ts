@@ -15,6 +15,7 @@ import { Types } from 'mongoose';
 import { IPasswordHasher } from '../../interfaces/service/auth/IPasswordHasher';
 import { IPasswordResetTokenService } from '../../interfaces/service/auth/IPasswordResetTokenService';
 import { IAuthService } from '../../interfaces/service/auth/IAuthService';
+import { AccountBlockedError } from '../../errors/account-blocked.error';
 import { ConflictError } from '../../errors/conflict.error';
 import { BadRequestError } from '../../errors/bad-request.error';
 import { UnauthorizedError } from '../../errors/unauthorized.error';
@@ -101,14 +102,6 @@ export class AuthService implements IAuthService {
       throw new UnauthorizedError(AUTH_MESSAGES.INVALID_CREDENTIALS);
     }
 
-    if (!user.isActive) {
-      throw new ForbiddenError('Your account is currently deactivated');
-    }
-
-    if (!user.emailVerified) {
-      throw new ForbiddenError('Please verify your email before logging in');
-    }
-
     const isPasswordValid = await this._passwordHasher.verify(
       user.password,
       input.password,
@@ -116,6 +109,14 @@ export class AuthService implements IAuthService {
 
     if (!isPasswordValid) {
       throw new UnauthorizedError(AUTH_MESSAGES.INVALID_CREDENTIALS);
+    }
+
+    if (!user.isActive) {
+      throw new AccountBlockedError();
+    }
+
+    if (!user.emailVerified) {
+      throw new ForbiddenError('Please verify your email before logging in');
     }
 
     const accessToken = this._tokenService.generateAccessToken({
@@ -225,8 +226,8 @@ export class AuthService implements IAuthService {
       throw new UnauthorizedError(USER_MESSAGES.NOT_FOUND);
     }
 
-    if (user.role === UserRole.PUBLISHER && !user.isActive) {
-      throw new ForbiddenError('Your account is currently deactivated');
+    if (!user.isActive) {
+      throw new AccountBlockedError();
     }
 
     const newTokenId = randomUUID();

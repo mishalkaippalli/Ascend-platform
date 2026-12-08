@@ -1,4 +1,5 @@
 import { createContext, useState, useEffect } from 'react'
+import { ACCOUNT_BLOCKED_EVENT } from '../services/api/axios'
 import { setAccessToken } from '../services/api/tokenHolder'
 import { refreshAccessToken, logout as logoutRequest } from '../services/auth/authService'
 import { getCurrentUser } from '../services/user/userService'
@@ -16,6 +17,7 @@ interface AuthContextValue {
   accessToken: string | null
   isAuthenticated: boolean
   isLoading: boolean
+  isAccountBlocked: boolean
 
   setCredentials: (
     user: AuthUser,
@@ -34,6 +36,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   const [accessToken, setAccessTokenState] = useState<string | null>(null)                    // Stores the current access token in memory.
   
   const [isLoading, setIsLoading] = useState(true)                                        // Tracks whether authentication initialization is still running.
+  const [isAccountBlocked, setIsAccountBlocked] = useState(false)
 
   const isAuthenticated = user !== null
 
@@ -45,6 +48,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(user)
     setAccessTokenState(accessToken)
     setAccessToken(accessToken)                                      // Keep the access token available to Axios outside the React tree.
+    setIsAccountBlocked(false)
     setIsLoading(false)
   }
   
@@ -60,25 +64,46 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   useEffect(() => {
-    const restoreSession = async () => {
+    let cancelled = false
+    let blocked = false
+
+    function clearSession() {
+      setUser(null)
+      setAccessTokenState(null)
+      setAccessToken(null)
+    }
+
+    function handleAccountBlocked() {
+      blocked = true
+      clearSession()
+      setIsAccountBlocked(true)
+      setIsLoading(false)
+    }
+
+    async function restoreSession() {
       try {
-        const accessToken = await refreshAccessToken()
-         
-        setAccessTokenState(accessToken)                                              // Keep React state and the Axios token holder synchronized.
-        setAccessToken(accessToken)                                                     // Store the refreshed token before making authenticated API requests.
+        const token = await refreshAccessToken()
+        if (cancelled || blocked) return
 
-        const user = await getCurrentUser()
+        setAccessTokenState(token)
+        setAccessToken(token)
 
-        setUser(user)
+        const currentUser = await getCurrentUser()
+        if (!cancelled && !blocked) setUser(currentUser)
       } catch {
-        
-        setUser(null)                                                                   // No valid refresh session means the user is not authenticated.
+        if (!cancelled) clearSession()
       } finally {
-        setIsLoading(false)
+        if (!cancelled) setIsLoading(false)
       }
     }
 
-    restoreSession()
+    window.addEventListener(ACCOUNT_BLOCKED_EVENT, handleAccountBlocked)
+    void restoreSession()
+
+    return () => {
+      cancelled = true
+      window.removeEventListener(ACCOUNT_BLOCKED_EVENT, handleAccountBlocked)
+    }
   }, [])
   return (
     <AuthContext.Provider
@@ -87,6 +112,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
         accessToken,
         isAuthenticated,
         isLoading,
+        isAccountBlocked,
         setCredentials,
         logout
       }}

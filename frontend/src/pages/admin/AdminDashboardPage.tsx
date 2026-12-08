@@ -1,4 +1,5 @@
 
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   BookOpen,
@@ -12,8 +13,31 @@ import {
   Tags,
   ShieldCheck,
 } from 'lucide-react'
+import { getAdminUsers } from '../../services/admin/userService'
+
+const statCardClass = 'rounded-2xl border border-border bg-surface p-5'
 
 function AdminDashboardPage() {
+  const [registeredUsersValue, setRegisteredUsersValue] = useState('Loading...')
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    getAdminUsers({ page: 1, limit: 1 }, controller.signal)
+      .then(({ pagination }) => {
+        if (!controller.signal.aborted) {
+          setRegisteredUsersValue(pagination.total.toLocaleString())
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setRegisteredUsersValue('Unavailable')
+        }
+      })
+
+    return () => controller.abort()
+  }, [])
+
   const stats = [
     {
       label: 'Total Books',
@@ -23,9 +47,10 @@ function AdminDashboardPage() {
     },
     {
       label: 'Registered Users',
-      value: '—',
+      value: registeredUsersValue,
       description: 'Total user accounts',
       icon: Users,
+      path: '/admin/users',
     },
     {
       label: 'Publishers',
@@ -104,25 +129,38 @@ function AdminDashboardPage() {
           aria-label="Platform statistics"
           className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
         >
-          {stats.map(({ label, value, description, icon: Icon }) => (
-            <div
-              key={label}
-              className="rounded-2xl border border-border bg-surface p-5"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm text-secondary">{label}</p>
-                  <p className="mt-3 text-3xl font-semibold">{value}</p>
+          {stats.map(({ label, value, description, icon: Icon, path }) => {
+            const content = (
+              <>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm text-secondary">{label}</p>
+                    <p className="mt-3 text-3xl font-semibold">{value}</p>
+                  </div>
+
+                  <span className="flex size-11 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                    <Icon size={22} />
+                  </span>
                 </div>
 
-                <span className="flex size-11 items-center justify-center rounded-xl bg-accent-soft text-accent">
-                  <Icon size={22} />
-                </span>
-              </div>
+                <p className="mt-3 text-sm text-muted">{description}</p>
+              </>
+            )
 
-              <p className="mt-3 text-sm text-muted">{description}</p>
-            </div>
-          ))}
+            return path ? (
+              <Link
+                key={label}
+                to={path}
+                className={`${statCardClass} transition hover:border-accent focus-visible:ring-2 focus-visible:ring-accent`}
+              >
+                {content}
+              </Link>
+            ) : (
+              <div key={label} className={statCardClass}>
+                {content}
+              </div>
+            )
+          })}
         </section>
 
         {/* Administrative shortcuts */}

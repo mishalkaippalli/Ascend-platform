@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 
+import { AccountBlockedError } from '../errors/account-blocked.error.js';
 import { AppError } from '../errors/app-error.js';
 import { logger } from '../config/logger.js';
 import { HttpStatusCode } from '../constants/http-status-code.js';
@@ -22,7 +23,12 @@ export const errorMiddleware = (
       'Application error',
     );
 
-    sendErrorResponse(res, error.statusCode, error.message);
+    sendErrorResponse(
+      res,
+      error.statusCode,
+      error.message,
+      error instanceof AccountBlockedError ? { code: error.code } : undefined,
+    );
     return;
   }
 

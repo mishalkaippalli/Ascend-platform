@@ -55,4 +55,8 @@ export interface IPublisherRepository
   findAdminPublishers(
     query: IGetAdminPublishersQueryDTO,
   ): Promise<{ publishers: PublisherAdminRow[]; total: number }>;
+
+  findAdminPublisherById(
+    publisherId: Types.ObjectId,
+  ): Promise<PublisherAdminRow | null>;
 }

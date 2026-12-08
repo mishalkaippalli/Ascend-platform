@@ -1,6 +1,7 @@
-import {
+import type {
   IGetAdminPublishersQueryDTO,
   IGetAdminPublishersResultDTO,
+  IPublisherAdminListDTO,
   IPublisherProfileDTO,
   IPublisherSignupDTO,
   IPublisherSignupResponseDTO,
@@ -21,6 +22,8 @@ export interface IPublisherService {
   getAdminPublishers(
     query: IGetAdminPublishersQueryDTO,
   ): Promise<IGetAdminPublishersResultDTO>;
+
+  getAdminPublisherDetails(publisherId: string): Promise<IPublisherAdminListDTO>;
 
   approvePublisher(
     publisherId: string,

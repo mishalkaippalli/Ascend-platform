@@ -169,7 +169,7 @@ test(
         status,
         `${options?.method ?? 'GET'} ${path} ${JSON.stringify(body)}`,
       );
-      return { data: body.data, headers: response.headers };
+      return { body, data: body.data, headers: response.headers };
     }
 
     function json(method: string, body: unknown, token?: string): RequestInit {
@@ -240,6 +240,93 @@ test(
       };
     }
 
+    const blockedAccountResponse = {
+      success: false,
+      message: 'Your account is blocked. Contact support for help.',
+      errors: { code: 'ACCOUNT_BLOCKED' },
+    };
+
+    const learnerEmail = 'learner@example.com';
+    await request(
+      '/auth/signup',
+      201,
+      json('POST', { name: 'Test Learner', email: learnerEmail, password }),
+    );
+    const learnerSession = await login(learnerEmail);
+    const learner = await User.findOne({ email: learnerEmail }).orFail();
+    const learnerDetailsPath = `/admin/users/${learner.id}`;
+    const learnerAccountPath = `${learnerDetailsPath}/account-status`;
+    await request('/users/me', 200, { headers: learnerSession.headers });
+    await request(learnerDetailsPath, 401);
+    await request(learnerDetailsPath, 403, { headers: learnerSession.headers });
+    await request('/admin/users/invalid-id', 400, { headers: adminHeaders });
+    await request(`/admin/users/${admin.id}`, 404, { headers: adminHeaders });
+    await request(learnerAccountPath, 401, json('PATCH', { isActive: false }));
+    await request(learnerAccountPath, 403, {
+      method: 'PATCH',
+      headers: { ...learnerSession.headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isActive: false }),
+    });
+    await request(
+      learnerAccountPath,
+      400,
+      json('PATCH', { isActive: 'false' }, adminToken),
+    );
+    await request(
+      `/admin/users/${admin.id}/account-status`,
+      404,
+      json('PATCH', { isActive: false }, adminToken),
+    );
+    const learnerBlocked = await request(
+      learnerAccountPath,
+      200,
+      json('PATCH', { isActive: false }, adminToken),
+    );
+    assert.deepEqual(learnerBlocked.data, { id: learner.id, isActive: false });
+    const savedBlockDate = (await User.findById(learner.id).orFail()).deactivatedAt;
+    assert.ok(savedBlockDate);
+    const blockedDetails = await request(learnerDetailsPath, 200, {
+      headers: adminHeaders,
+    });
+    assert.deepEqual(blockedDetails.data, {
+      id: learner.id,
+      name: 'Test Learner',
+      email: learnerEmail,
+      emailVerified: true,
+      isActive: false,
+      createdAt: learner.createdAt.toISOString(),
+      deactivatedAt: savedBlockDate.toISOString(),
+    });
+
+    const blockedLearner = await request('/users/me', 403, {
+      headers: learnerSession.headers,
+    });
+    assert.deepEqual(blockedLearner.body, blockedAccountResponse);
+
+    const blockedLearnerRefresh = await request('/auth/refresh', 403, {
+      method: 'POST',
+      headers: { Cookie: learnerSession.refreshCookie },
+    });
+    assert.deepEqual(blockedLearnerRefresh.body, blockedAccountResponse);
+    assert.equal(blockedLearnerRefresh.headers.get('set-cookie'), null);
+
+    const learnerUnblocked = await request(
+      learnerAccountPath,
+      200,
+      json('PATCH', { isActive: true }, adminToken),
+    );
+    assert.deepEqual(learnerUnblocked.data, { id: learner.id, isActive: true });
+    const activeDetails = await request(learnerDetailsPath, 200, {
+      headers: adminHeaders,
+    });
+    assert.equal(activeDetails.data.isActive, true);
+    assert.equal(activeDetails.data.deactivatedAt, null);
+    await request('/users/me', 200, { headers: learnerSession.headers });
+    await request('/auth/refresh', 200, {
+      method: 'POST',
+      headers: { Cookie: learnerSession.refreshCookie },
+    });
+
     const individualEmail = 'individual@example.com';
     await request(signupPath, 400, signup(individualEmail));
     await request(
@@ -284,6 +371,45 @@ test(
       json('POST', { email: individualEmail, purpose: 'email_verification' }),
     );
     const publisherSession = await login(individualEmail);
+    await request(`/admin/users/${individual.userId}`, 404, {
+      headers: adminHeaders,
+    });
+    await request(
+      `/admin/users/${individual.userId}/account-status`,
+      404,
+      json('PATCH', { isActive: false }, adminToken),
+    );
+    await request('/admin/users', 401);
+    await request('/admin/users', 403, { headers: publisherSession.headers });
+    await request('/admin/users', 403, { headers: learnerSession.headers });
+    await request('/admin/users?limit=51', 400, { headers: adminHeaders });
+
+    const adminUsers = await request('/admin/users', 200, {
+      headers: adminHeaders,
+    });
+    assert.deepEqual(adminUsers.data, {
+      users: [
+        {
+          id: learner.id,
+          name: 'Test Learner',
+          email: learnerEmail,
+          emailVerified: true,
+          isActive: true,
+          createdAt: learner.createdAt.toISOString(),
+        },
+      ],
+      pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+    });
+    const filteredUsers = await request(
+      '/admin/users?search=LEARNER&accountStatus=blocked',
+      200,
+      { headers: adminHeaders },
+    );
+    assert.deepEqual(filteredUsers.data, {
+      users: [],
+      pagination: { page: 1, limit: 10, total: 0, totalPages: 0 },
+    });
+
     const adminPath = `/admin/publishers/${individual.publisherId}`;
     const documentPath = `${adminPath}/registration-document`;
     const { data: pending } = await request('/admin/publishers/pending', 200, {
@@ -295,6 +421,23 @@ test(
       'registration.pdf',
     );
     assert.equal(pending[0].registrationDocument.key, undefined);
+
+    await request(adminPath, 401);
+    await request(adminPath, 403, { headers: publisherSession.headers });
+    await request('/admin/publishers/invalid-id', 400, { headers: adminHeaders });
+    await request(`/admin/publishers/${admin.id}`, 404, { headers: adminHeaders });
+    const publisherDetails = await request(adminPath, 200, {
+      headers: adminHeaders,
+    });
+    assert.equal(publisherDetails.data.id, individual.publisherId);
+    assert.equal(publisherDetails.data.user.email, individualEmail);
+    assert.equal(publisherDetails.data.user.isActive, true);
+    assert.equal(publisherDetails.data.user.password, undefined);
+    assert.equal(publisherDetails.data.verification.status, 'pending');
+    assert.deepEqual(
+      publisherDetails.data.registrationDocument,
+      pending[0].registrationDocument,
+    );
 
     await request(documentPath, 401);
     await request(documentPath, 403, { headers: publisherSession.headers });
@@ -411,16 +554,35 @@ test(
       false,
     );
     assert.ok((await User.findById(individual.userId).orFail()).deactivatedAt);
-    await request(profilePath, 403, { headers: publisherSession.headers });
-    await request('/auth/refresh', 403, {
+    const blockedPublisher = await request(profilePath, 403, {
+      headers: publisherSession.headers,
+    });
+    assert.deepEqual(blockedPublisher.body, blockedAccountResponse);
+    const blockedPublisherRefresh = await request('/auth/refresh', 403, {
       method: 'POST',
       headers: { Cookie: publisherSession.refreshCookie },
     });
-    await request(
+    assert.deepEqual(blockedPublisherRefresh.body, blockedAccountResponse);
+    assert.equal(blockedPublisherRefresh.headers.get('set-cookie'), null);
+    const blockedLogin = await request(
       '/auth/login',
       403,
       json('POST', { email: individualEmail, password }),
     );
+    assert.deepEqual(blockedLogin.body, blockedAccountResponse);
+    assert.equal(blockedLogin.headers.get('set-cookie'), null);
+
+    const wrongPassword = await request(
+      '/auth/login',
+      401,
+      json('POST', { email: individualEmail, password: 'wrong-password' }),
+    );
+    assert.deepEqual(wrongPassword.body, {
+      success: false,
+      message: 'Invalid email or password',
+    });
+    assert.equal(wrongPassword.headers.get('set-cookie'), null);
+
     await request(
       accountPath,
       200,

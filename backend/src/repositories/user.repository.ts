@@ -1,9 +1,11 @@
 import { ClientSession, Types } from 'mongoose';
 
-import {
+import type { IGetAdminUsersQueryDTO } from '../dtos/user.dto';
+import type {
   CreateUserData,
   IUserRepository,
   UpdateUserData,
+  UserListRow,
 } from '../interfaces/repository/IUserRepository';
 
 import { IUser, User } from '../models/user/user.model';
@@ -32,6 +34,40 @@ export class UserRepository
     }
 
     return query.exec();
+  }
+
+  async findUsersPage(query: IGetAdminUsersQueryDTO) {
+    const search = query.search
+      ? new RegExp(query.search.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&'), 'i')
+      : undefined;
+    const filter = {
+      role: UserRole.USER,
+      ...(query.accountStatus && {
+        isActive: query.accountStatus === 'active',
+      }),
+      ...(search && {
+        $or: [{ name: search }, { email: search }],
+      }),
+    };
+    const direction = query.sort === 'oldest' ? 1 : -1;
+    const skip = Math.min(
+      (query.page - 1) * query.limit,
+      Number.MAX_SAFE_INTEGER,
+    );
+
+    const [users, total] = await Promise.all([
+      this._model
+        .find(filter)
+        .select('_id name email emailVerified isActive createdAt')
+        .sort({ createdAt: direction, _id: direction })
+        .skip(skip)
+        .limit(query.limit)
+        .lean<UserListRow[]>()
+        .exec(),
+      this._model.countDocuments(filter).exec(),
+    ]);
+
+    return { users, total };
   }
 
   async updateEmailVerification(
@@ -87,10 +123,16 @@ export class UserRepository
     userId: Types.ObjectId,
     isActive: boolean,
     deactivatedAt: Date | null = null,
+    expectedRole?: UserRole,
   ) {
+    const filter = {
+      _id: userId,
+      ...(expectedRole !== undefined && { role: expectedRole }),
+    };
+
     return this._model
-      .findByIdAndUpdate(
-        userId,
+      .findOneAndUpdate(
+        filter,
         {
           isActive,
           deactivatedAt,

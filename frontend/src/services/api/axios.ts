@@ -5,6 +5,8 @@ import {
 } from './tokenHolder'
 import { refreshAccessToken } from '../auth/authService'
 
+export const ACCOUNT_BLOCKED_EVENT = 'auth:account-blocked'
+
 interface RetryableRequestConfig extends InternalAxiosRequestConfig {
   _retry?: boolean
 }
@@ -34,6 +36,21 @@ api.interceptors.response.use(
       error.config as RetryableRequestConfig | undefined
 
     const isRefreshRequest = originalRequest?.url === '/auth/refresh'
+
+    const blockedResponse = axios.isAxiosError<{
+      errors?: { code?: string }
+    }>(error)
+      ? error.response
+      : undefined
+
+    if (
+      blockedResponse?.status === 403 &&
+      blockedResponse.data?.errors?.code === 'ACCOUNT_BLOCKED' &&
+      originalRequest?.url !== '/auth/login'
+    ) {
+      window.dispatchEvent(new Event(ACCOUNT_BLOCKED_EVENT))
+      return Promise.reject(error)
+    }
 
     if (
       error.response?.status === 401 &&

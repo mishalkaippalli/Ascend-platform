@@ -7,7 +7,8 @@ import {
   bookChapterController,
   bookController,
   publisherController,
-  categoryController
+  categoryController,
+  userController,
 } from '../config/dependencies';
 
 import { UserRole } from '../types/auth.types';
@@ -22,8 +23,35 @@ import {
 } from '../validators/publisher.validator';
 
 import { updateCategorySchema, updateCategoryStatusSchema } from '../validators/category.validator';
+import {
+  adminUserAccountStatusSchema,
+  adminUsersQuerySchema,
+} from '../validators/user.validator';
 
 const router = Router();
+
+router.get(
+  ROUTES.ADMIN.USERS,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.ADMIN),
+  validateQuery(adminUsersQuerySchema),
+  userController.getAdminUsers.bind(userController),
+);
+
+router.get(
+  ROUTES.ADMIN.USER_BY_ID,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.ADMIN),
+  userController.getAdminUserDetails.bind(userController),
+);
+
+router.patch(
+  ROUTES.ADMIN.USER_ACCOUNT_STATUS,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.ADMIN),
+  validate(adminUserAccountStatusSchema),
+  userController.updateAdminUserAccountStatus.bind(userController),
+);
 
 //ADMIN PUBLISHERS
 // Retrieve the filtered publisher directory.
@@ -41,6 +69,13 @@ router.get(
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.ADMIN),
   publisherController.findPending.bind(publisherController),
+);
+
+router.get(
+  ROUTES.ADMIN.PUBLISHER_BY_ID,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.ADMIN),
+  publisherController.getAdminPublisherDetails.bind(publisherController),
 );
 
 // Approve a publisher 

@@ -1,10 +1,16 @@
 import { ClientSession, Types } from 'mongoose';
 
+import type { IGetAdminUsersQueryDTO } from '../../dtos/user.dto';
 import { IUser, UserDocument } from '../../models/user/user.model';
 
 import { UserRole } from '../../types/auth.types';
 
 import { IBaseRepository } from './IBaseRepository';
+
+export type UserListRow = Pick<
+  IUser,
+  'name' | 'email' | 'emailVerified' | 'isActive' | 'createdAt'
+> & { _id: Types.ObjectId };
 
 export interface CreateUserData {
   name: string;
@@ -39,6 +45,10 @@ export interface IUserRepository extends IBaseRepository<
     includePassword?: boolean,
   ): Promise<UserDocument | null>;
 
+  findUsersPage(
+    query: IGetAdminUsersQueryDTO,
+  ): Promise<{ users: UserListRow[]; total: number }>;
+
   updateEmailVerification(
     userId: Types.ObjectId,
     emailVerified: boolean,
@@ -60,5 +70,6 @@ export interface IUserRepository extends IBaseRepository<
     userId: Types.ObjectId,
     isActive: boolean,
     deactivatedAt?: Date | null,
+    expectedRole?: UserRole,
   ): Promise<UserDocument | null>;
 }

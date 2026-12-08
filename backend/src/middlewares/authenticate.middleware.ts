@@ -1,12 +1,11 @@
 import { AUTH_MESSAGES } from '../constants/messages';
-import { Request, Response, NextFunction } from 'express';
+import type { Request, Response, NextFunction } from 'express';
 
+import { AccountBlockedError } from '../errors/account-blocked.error';
 import { UnauthorizedError } from '../errors/unauthorized.error';
-import { ForbiddenError } from '../errors/forbidden.error';
-import { ITokenService } from '../interfaces/service/auth/ITokenService';
-import { IUserRepository } from '../interfaces/repository/IUserRepository';
+import type { ITokenService } from '../interfaces/service/auth/ITokenService';
+import type { IUserRepository } from '../interfaces/repository/IUserRepository';
 import { Types } from 'mongoose';
-import { UserRole } from '../types/auth.types';
 
 export class AuthenticateMiddleware {
   constructor(
@@ -42,17 +41,18 @@ export class AuthenticateMiddleware {
       );
     }
 
-    if (payload.role === UserRole.PUBLISHER) {
-      if (!Types.ObjectId.isValid(payload.sub)) {
-        throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
-      }
-      const user = await this._userRepository.findById(new Types.ObjectId(payload.sub));
-      if (!user || user.role !== UserRole.PUBLISHER) {
-        throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
-      }
-      if (!user.isActive) {
-        throw new ForbiddenError('Your account is currently deactivated');
-      }
+    if (!Types.ObjectId.isValid(payload.sub)) {
+      throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
+    }
+
+    const user = await this._userRepository.findById(
+      new Types.ObjectId(payload.sub),
+    );
+    if (!user || user.role !== payload.role) {
+      throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
+    }
+    if (!user.isActive) {
+      throw new AccountBlockedError();
     }
 
     // Store the authenticated user's identity for later middleware.
