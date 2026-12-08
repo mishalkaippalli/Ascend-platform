@@ -1,6 +1,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import axios from 'axios'
+import { Link } from 'react-router-dom'
 import {
   RefreshCw,
   Building2,
@@ -49,6 +50,7 @@ const documentButtonClass = 'inline-flex items-center gap-2 rounded-lg border bo
 const directoryInputClass = 'w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm text-primary outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20'
 const pageButtonClass = 'inline-flex items-center justify-center gap-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium transition hover:bg-background focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-40'
 const defaultDirectoryQuery: GetAdminPublishersParams = { page: 1, limit: 10 }
+const publisherNameLinkClass = 'rounded underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-accent'
 
 function AdminPublishersPage() {
   const [publishers, setPublishers] = useState<PendingPublisher[]>([])
@@ -502,7 +504,12 @@ function AdminPublishersPage() {
                   <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                     <div>
                       <h2 className="text-lg font-semibold">
-                        {publisher.userId.name}
+                        <Link
+                          to={`/admin/publishers/${encodeURIComponent(publisher._id)}`}
+                          className={publisherNameLinkClass}
+                        >
+                          {publisher.userId.name}
+                        </Link>
                       </h2>
 
                       <p className="mt-1 flex items-center gap-2 break-all text-sm text-secondary">
@@ -811,9 +818,12 @@ function AdminPublishersPage() {
                           className="transition-colors hover:bg-background/60"
                         >
                           <td className="px-5 py-4">
-                            <p className="font-medium text-primary">
+                            <Link
+                              to={`/admin/publishers/${encodeURIComponent(publisher.id)}`}
+                              className={`${publisherNameLinkClass} font-medium text-primary`}
+                            >
                               {publisher.user.name}
-                            </p>
+                            </Link>
                             <p className="mt-1 text-xs text-secondary">
                               {publisher.user.email}
                             </p>

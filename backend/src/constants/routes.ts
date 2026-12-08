@@ -49,8 +49,12 @@ export const ROUTES = {
   },
   ADMIN: {
     BASE: '/api/admin',
+    USERS: '/users',
+    USER_BY_ID: '/users/:userId',
+    USER_ACCOUNT_STATUS: '/users/:userId/account-status',
     PUBLISHERS: '/publishers',
     PENDING_PUBLISHERS: '/publishers/pending',
+    PUBLISHER_BY_ID: '/publishers/:publisherId',
     APPROVE_PUBLISHER: '/publishers/:publisherId/approve',
     REJECT_PUBLISHER: '/publishers/:publisherId/reject',
     PUBLISHER_REGISTRATION_DOCUMENT: '/publishers/:publisherId/registration-document',

@@ -14,6 +14,7 @@ import {
   PublisherAdminRow,
   PopulatedPublisherDocument,
 } from '../models/publisher/publisher.model';
+import { UserRole } from '../types/auth.types';
 import { PublisherVerificationStatus } from '../types/publisher.types';
 
 import { BaseRepository } from './base.repository';
@@ -32,6 +33,28 @@ export class PublisherRepository
 
   async findByUserId(userId: Types.ObjectId) {
     return this._model.findOne({ userId }).exec();
+  }
+
+  async findAdminPublisherById(
+    publisherId: Types.ObjectId,
+  ): Promise<PublisherAdminRow | null> {
+    const publisher = await this._model
+      .findById(publisherId)
+      .select('userId publisherType organizationName registrationDocument verification createdAt')
+      .populate({
+        path: 'userId',
+        select: 'name email emailVerified isActive createdAt',
+        match: { role: UserRole.PUBLISHER },
+      })
+      .lean<
+        Omit<PublisherAdminRow, 'userId'> & {
+          userId: PublisherAdminRow['userId'] | null;
+        }
+      >()
+      .exec();
+
+    if (!publisher?.userId) return null;
+    return { ...publisher, userId: publisher.userId };
   }
 
   async findAdminPublishers(query: IGetAdminPublishersQueryDTO) {

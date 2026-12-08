@@ -14,7 +14,10 @@ import PublisherLayout from '../layouts/PublisherLayout'
 import PublisherDashboardPage from '../pages/publisher/PublisherDashboardPage'
 import AdminLayout from '../layouts/AdminLayout'
 import AdminDashboardPage from '../pages/admin/AdminDashboardPage'
+import AdminUsersPage from '../pages/admin/AdminUsersPage'
+import AdminUserDetailsPage from '../pages/admin/AdminUserDetailsPage'
 import AdminPublishersPage from '../pages/admin/AdminPublishersPage'
+import AdminPublisherDetailsPage from '../pages/admin/AdminPublisherDetailsPage'
 import PublisherProfilePage from '../pages/publisher/PublisherProfilePage'
 import AdminCategoriesPage from '../pages/admin/AdminCategoriesPage'
 import AdminBooksPage from '../pages/admin/AdminBooksPage'
@@ -113,8 +116,20 @@ const router = createBrowserRouter([
             element: <AdminDashboardPage />,
           },
           {
+            path: '/admin/users',
+            element: <AdminUsersPage />,
+          },
+          {
+            path: '/admin/users/:userId',
+            element: <AdminUserDetailsPage />,
+          },
+          {
             path: '/admin/publishers',
             element: <AdminPublishersPage />,
+          },
+          {
+            path: '/admin/publishers/:publisherId',
+            element: <AdminPublisherDetailsPage />,
           },
           {
             path: '/admin/categories',

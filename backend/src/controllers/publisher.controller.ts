@@ -44,6 +44,19 @@ export class PublisherController {
     );
   }
 
+  async getAdminPublisherDetails(req: Request, res: Response): Promise<void> {
+    const publisher = await this._publisherService.getAdminPublisherDetails(
+      this.getPublisherId(req),
+    );
+
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Publisher details retrieved successfully',
+      publisher,
+    );
+  }
+
   async approvePublisher(req: Request, res: Response): Promise<void> {
     const publisher = await this._publisherService.approvePublisher(
       this.getPublisherId(req),

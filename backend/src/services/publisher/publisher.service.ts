@@ -7,9 +7,10 @@ import {
   PUBLISHER_MESSAGES,
   USER_MESSAGES,
 } from '../../constants/messages';
-import {
+import type {
   IGetAdminPublishersQueryDTO,
   IGetAdminPublishersResultDTO,
+  IPublisherAdminListDTO,
   IPublisherApplicationDTO,
   IPublisherDocumentUpload,
   IPublisherSignupDTO,
@@ -138,6 +139,19 @@ export class PublisherService implements IPublisherService {
         totalPages: Math.ceil(total / query.limit),
       },
     };
+  }
+
+  async getAdminPublisherDetails(
+    publisherId: string,
+  ): Promise<IPublisherAdminListDTO> {
+    const id = this.parseId(publisherId, PUBLISHER_MESSAGES.INVALID_ID);
+    const publisher = await this._publisherRepository.findAdminPublisherById(id);
+
+    if (!publisher) {
+      throw new NotFoundError(PUBLISHER_MESSAGES.APPLICATION_NOT_FOUND);
+    }
+
+    return PublisherMapper.toAdminListItem(publisher);
   }
 
   async findPending() {

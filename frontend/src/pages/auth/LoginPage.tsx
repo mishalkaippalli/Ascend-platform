@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff } from 'lucide-react'
+import { isAxiosError } from 'axios'
 
 import useAuth from '../../hooks/useAuth'
 import { loginSchema } from '../../schemas/authSchema'
@@ -21,7 +22,10 @@ function LoginPage() {
   }>({})
 
   const [isLoading, setIsLoading] = useState(false)
-  const { setCredentials } = useAuth()
+  const { setCredentials, isAccountBlocked } = useAuth()
+  const formError = errors.form ?? (
+    isAccountBlocked ? 'Your account is blocked. Contact support for help.' : undefined
+  )
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -64,8 +68,15 @@ function LoginPage() {
         navigate('/')
       }
     } catch (error) {
-      console.error('Login failed:', error)
-      setErrors({ form: 'Invalid email or password' })
+      const response = isAxiosError<{ message?: string; errors?: { code?: string } }>(error)
+        ? error.response
+        : undefined
+
+      if (response?.status === 403 && response.data?.errors?.code === 'ACCOUNT_BLOCKED') {
+        setErrors({ form: response.data.message ?? 'Your account is blocked. Contact support for help.' })
+      } else {
+        setErrors({ form: 'Invalid email or password' })
+      }
     } finally {
       setIsLoading(false)
     }
@@ -153,12 +164,12 @@ function LoginPage() {
             </Link>
           </div>
 
-          {errors.form && (
+          {formError && (
             <p
               role="alert"
               className="rounded-lg border border-error/20 bg-error/10 px-4 py-3 text-sm text-error"
             >
-              {errors.form}
+              {formError}
             </p>
           )}
 

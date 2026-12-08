@@ -7,6 +7,7 @@ import type {
 } from '../../types/publisherVerification'
 import type {
   GetAdminPublishersParams,
+  PublisherAdminListItem,
   PublisherAdminListResult,
 } from '../../types/publisher'
 
@@ -17,6 +18,18 @@ export async function getAdminPublishers(
   const response = await api.get<ApiResponse<PublisherAdminListResult>>(
     '/admin/publishers',
     { params, signal },
+  )
+
+  return response.data.data
+}
+
+export async function getAdminPublisherDetails(
+  publisherId: string,
+  signal?: AbortSignal,
+): Promise<PublisherAdminListItem> {
+  const response = await api.get<ApiResponse<PublisherAdminListItem>>(
+    `/admin/publishers/${encodeURIComponent(publisherId)}`,
+    { signal },
   )
 
   return response.data.data
