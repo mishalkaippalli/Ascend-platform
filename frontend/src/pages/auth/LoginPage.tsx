@@ -74,6 +74,10 @@ function LoginPage() {
 
       if (response?.status === 403 && response.data?.errors?.code === 'ACCOUNT_BLOCKED') {
         setErrors({ form: response.data.message ?? 'Your account is blocked. Contact support for help.' })
+      } else if (response?.status === 429) {
+        setErrors({
+          form: response.data?.message ?? 'Too many login attempts. Try again later.',
+        })
       } else {
         setErrors({ form: 'Invalid email or password' })
       }

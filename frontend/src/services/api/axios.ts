@@ -70,6 +70,10 @@ api.interceptors.response.use(
 
         return api(originalRequest)
       } catch (refreshError) {
+        if (axios.isAxiosError(refreshError) && refreshError.response?.status === 429) {
+          return Promise.reject(refreshError)
+        }
+
         console.error('Session refresh failed:', refreshError)
       }
     }

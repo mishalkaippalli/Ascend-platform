@@ -2,7 +2,7 @@ import 'dotenv/config';
 
 import mongoose from 'mongoose';
 
-import app from './app';
+import { createApp } from './app';
 
 import { connectDB } from './config/database';
 import { connectRedis, redisClient } from './config/redis';
@@ -10,13 +10,25 @@ import { connectRedis, redisClient } from './config/redis';
 import { logger } from './config/logger';
 import { s3Client } from './config/s3';
 
-import { storageCleanupCron } from './config/dependencies';
+import {
+  createLoginRateLimiters,
+  createPublisherSignupRateLimiter,
+  storageCleanupCron,
+} from './config/dependencies';
+import { createAuthRouter } from './routes/auth.routes';
+import { createPublisherRouter } from './routes/publisher.routes';
 
 const PORT = process.env.PORT || 4000;
 
 const startServer = async (): Promise<void> => {
   await connectDB();
   await connectRedis();
+
+  const limiters = createLoginRateLimiters();
+  const authRouter = createAuthRouter(limiters);
+  const publisherSignupLimiter = createPublisherSignupRateLimiter();
+  const publisherRouter = createPublisherRouter(publisherSignupLimiter);
+  const app = createApp(authRouter, publisherRouter);
 
   // Start scheduled S3 cleanup after database connection.
   storageCleanupCron.start();

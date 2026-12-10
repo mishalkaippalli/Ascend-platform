@@ -23,6 +23,7 @@ import { Sha256RefreshTokenHasher } from '../services/auth/sha256-refresh-token-
 import { RedisPasswordResetTokenService } from '../services/auth/redis-password-reset-token.service';
 
 import { AuthenticateMiddleware } from '../middlewares/authenticate.middleware';
+import { createAuthRateLimiter } from '../middlewares/auth-rate-limit.middleware';
 import { AuthorizationMiddleware } from '../middlewares/authorization.middleware';
 
 import { BookRepository } from '../repositories/book/book.repository';
@@ -73,6 +74,19 @@ import type {
 } from '../interfaces/service/storage/IStorageCleanupService';
 
 import { StorageCleanupCron } from '../cron/storage-cleanup.cron';
+import {
+  forgotPasswordByIp,
+  loginByIp,
+  loginByIpAndEmail,
+  publisherSignupByIp,
+  refreshByIp,
+  resetPasswordByIp,
+  signupByIp,
+  verifyEmailOtpByIp,
+  verifyResetOtpByIp,
+} from './auth-rate-limit.config';
+import { redisClient } from './redis';
+
 // --------------------------------------------------
 // Repositories
 // --------------------------------------------------
@@ -206,6 +220,23 @@ export const authorController = new AuthorController(authorService);
 // --------------------------------------------------
 // Middleware
 // --------------------------------------------------
+
+export function createLoginRateLimiters() {
+  return {
+    byIp: createAuthRateLimiter(redisClient, loginByIp),
+    byIpAndEmail: createAuthRateLimiter(redisClient, loginByIpAndEmail),
+    forgotPasswordByIp: createAuthRateLimiter(redisClient, forgotPasswordByIp),
+    verifyResetOtpByIp: createAuthRateLimiter(redisClient, verifyResetOtpByIp),
+    resetPasswordByIp: createAuthRateLimiter(redisClient, resetPasswordByIp),
+    verifyEmailOtpByIp: createAuthRateLimiter(redisClient, verifyEmailOtpByIp),
+    signupByIp: createAuthRateLimiter(redisClient, signupByIp),
+    refreshByIp: createAuthRateLimiter(redisClient, refreshByIp),
+  };
+}
+
+export function createPublisherSignupRateLimiter() {
+  return createAuthRateLimiter(redisClient, publisherSignupByIp);
+}
 
 const authenticateMiddleware = new AuthenticateMiddleware(tokenService, userRepository);
 

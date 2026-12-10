@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import { S3Client } from '@aws-sdk/client-s3';
+import type { RequestHandler } from 'express';
 import mongoose from 'mongoose';
 import { Publisher } from '../models/publisher/publisher.model';
 import { StorageCleanupTask } from '../models/storage/storage-cleanup-task.model';
@@ -65,11 +66,26 @@ test(
       await import('../services/auth/nodemailer-email.service');
     const { JwtTokenService } =
       await import('../services/auth/jwt-token.service');
-    const { default: app } = await import('../app');
+    const { createApp } = await import('../app');
+    const { createAuthRouter } = await import('../routes/auth.routes');
+    const { createPublisherRouter } = await import('../routes/publisher.routes');
     const { StorageCleanupService } =
       await import('../services/storage/storage-cleanup.service');
     const { StorageCleanupTaskRepository } =
       await import('../repositories/storage/storage-cleanup-task.repository');
+    const allowRequest: RequestHandler = (_req, _res, next) => next();
+    const limiters = {
+      byIp: allowRequest,
+      byIpAndEmail: allowRequest,
+      forgotPasswordByIp: allowRequest,
+      verifyResetOtpByIp: allowRequest,
+      resetPasswordByIp: allowRequest,
+      verifyEmailOtpByIp: allowRequest,
+      signupByIp: allowRequest,
+      refreshByIp: allowRequest,
+    };
+    const publisherRouter = createPublisherRouter(allowRequest);
+    const app = createApp(createAuthRouter(limiters), publisherRouter);
     const objects = new Map<
       string,
       { contentLength: number; contentType: string }
@@ -136,7 +152,7 @@ test(
 
     // The integration suite uses a fresh database even if the URI includes a database name.
     await mongoose.connect(testMongoUri!, {
-      dbName: `ascend_publisher_test_${randomUUID().replaceAll('-', '')}`,
+      dbName: `test_${randomUUID().replaceAll('-', '')}`,
     });
     context.after(async () => {
       await mongoose.connection.dropDatabase();
