@@ -202,7 +202,7 @@ test(
     const signupPath = '/publishers/signup';
     const profilePath = '/publishers/me';
     const submitPath = '/publishers/me/verification/resubmit';
-    const password = 'test-password';
+    const password = 'test-only-password';
     const pdf = new File(['%PDF-1.7\n'], 'registration.pdf', {
       type: 'application/pdf',
     });

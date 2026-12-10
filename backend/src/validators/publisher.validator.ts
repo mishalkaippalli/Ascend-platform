@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { IPublisherDocumentUpload } from '../dtos/publisher.dto';
 import { BadRequestError } from '../errors/bad-request.error';
 import { PublisherType, PublisherVerificationStatus } from '../types/publisher.types';
+import { newPasswordSchema } from './auth.validator';
 
 export const MAX_REGISTRATION_DOCUMENT_SIZE = 10 * 1024 * 1024;
 export const MAX_PROFILE_PHOTO_SIZE = 5 * 1024 * 1024;
@@ -35,10 +36,7 @@ export const publisherSignupSchema = publisherApplicationSchema.safeExtend({
     .min(2, 'Name must be at least 2 characters')
     .max(50, VALIDATION_MESSAGES.NAME_MAX_LENGTH),
   email: z.string().trim().email(VALIDATION_MESSAGES.EMAIL_REQUIRED_FORMAT),
-  password: z
-    .string()
-    .min(8, VALIDATION_MESSAGES.PASSWORD_MIN_LENGTH)
-    .max(128, VALIDATION_MESSAGES.PASSWORD_MAX_LENGTH),
+  password: newPasswordSchema,
 });
 
 export const publisherApproveSchema = z.object({

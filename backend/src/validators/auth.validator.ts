@@ -1,6 +1,15 @@
 import { VALIDATION_MESSAGES } from '../constants/messages';
 import { z } from 'zod';
 
+export const newPasswordSchema = z
+  .string()
+  .min(10, 'Password must be at least 10 characters')
+  .max(128, VALIDATION_MESSAGES.PASSWORD_MAX_LENGTH)
+  .refine(
+    (password) => password.trim().length > 0,
+    'Password cannot be only whitespace',
+  );
+
 export const signupSchema = z.object({
   name: z
     .string()
@@ -10,10 +19,7 @@ export const signupSchema = z.object({
 
   email: z.string().trim().email(VALIDATION_MESSAGES.EMAIL_REQUIRED_FORMAT),
 
-  password: z
-    .string()
-    .min(8, VALIDATION_MESSAGES.PASSWORD_MIN_LENGTH)
-    .max(128, VALIDATION_MESSAGES.PASSWORD_MAX_LENGTH),
+  password: newPasswordSchema,
 });
 
 export const loginSchema = z.object({
@@ -51,9 +57,7 @@ export const resetPasswordSchema = z.object({
     .string()
     .min(1, 'Reset token is required'),
 
-  newPassword: z
-    .string()
-    .min(8, VALIDATION_MESSAGES.PASSWORD_MIN_LENGTH),
+  newPassword: newPasswordSchema,
 });
 
 export type SignupInput = z.infer<typeof signupSchema>;
