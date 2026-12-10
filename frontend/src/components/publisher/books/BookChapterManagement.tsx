@@ -599,7 +599,7 @@ export default function BookChapterManagement({
     if (
       editingChapterNumber === null &&
       persistedChapter === null &&
-      (!Number.isInteger(parsedChapterNumber) || parsedChapterNumber < 1)
+      (!Number.isSafeInteger(parsedChapterNumber) || parsedChapterNumber < 1)
     ) {
       setFormError('Enter a valid positive chapter number.')
       return
