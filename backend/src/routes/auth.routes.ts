@@ -1,7 +1,10 @@
 import { ROUTES } from '../constants/routes';
 import { Router } from 'express';
 
-import { authController } from '../config/dependencies';
+import {
+  authController,
+  type createLoginRateLimiters,
+} from '../config/dependencies';
 import { validate } from '../middlewares/validate.middleware';
 
 import {
@@ -11,61 +14,70 @@ import {
   resendOtpSchema,
   forgotPasswordSchema,
   verifyResetOtpSchema,
-  resetPasswordSchema
+  resetPasswordSchema,
 } from '../validators/auth.validator';
 
-const router = Router();
+export function createAuthRouter(
+  limiters: ReturnType<typeof createLoginRateLimiters>,
+) {
+  const router = Router();
 
-router.post(
-  ROUTES.AUTH.SIGNUP,
-  validate(signupSchema),
-  authController.signup.bind(authController),
-);
+  router.post(
+    ROUTES.AUTH.SIGNUP,
+    limiters.signupByIp,
+    validate(signupSchema),
+    authController.signup.bind(authController),
+  );
 
-router.post(
-  ROUTES.AUTH.VERIFY_OTP,
-  validate(verifyOtpSchema),
-  authController.verifyEmailOtp.bind(authController),
-);
+  router.post(
+    ROUTES.AUTH.VERIFY_OTP,
+    limiters.verifyEmailOtpByIp,
+    validate(verifyOtpSchema),
+    authController.verifyEmailOtp.bind(authController),
+  );
 
-router.post(
-  ROUTES.AUTH.RESEND_OTP,
-  validate(resendOtpSchema),
-  authController.resendOtp.bind(authController),
-);
+  router.post(
+    ROUTES.AUTH.RESEND_OTP,
+    validate(resendOtpSchema),
+    authController.resendOtp.bind(authController),
+  );
 
-router.post(
-  ROUTES.AUTH.LOGIN,
-  validate(loginSchema),
-  authController.login.bind(authController),
-);
+  router.post(
+    ROUTES.AUTH.LOGIN,
+    limiters.byIp,
+    validate(loginSchema),
+    limiters.byIpAndEmail,
+    authController.login.bind(authController),
+  );
 
-router.post(
-  ROUTES.AUTH.REFRESH,
-   authController.refresh.bind(authController));
+  router.post(
+    ROUTES.AUTH.REFRESH,
+    limiters.refreshByIp,
+    authController.refresh.bind(authController),
+  );
 
-router.post(
-  ROUTES.AUTH.LOGOUT,
-  authController.logout.bind(authController),
-);
+  router.post(ROUTES.AUTH.LOGOUT, authController.logout.bind(authController));
 
-router.post(
-  ROUTES.AUTH.FORGOT_PASSWORD,
-  validate(forgotPasswordSchema),
-  authController.forgotPassword.bind(authController),
-);
+  router.post(
+    ROUTES.AUTH.FORGOT_PASSWORD,
+    limiters.forgotPasswordByIp,
+    validate(forgotPasswordSchema),
+    authController.forgotPassword.bind(authController),
+  );
 
-router.post(
-  ROUTES.AUTH.VERIFY_RESET_OTP,
-  validate(verifyResetOtpSchema),
-  authController.verifyResetOtp.bind(authController),
-);
+  router.post(
+    ROUTES.AUTH.VERIFY_RESET_OTP,
+    limiters.verifyResetOtpByIp,
+    validate(verifyResetOtpSchema),
+    authController.verifyResetOtp.bind(authController),
+  );
 
-router.post(
-  ROUTES.AUTH.RESET_PASSWORD,
-  validate(resetPasswordSchema),
-  authController.resetPassword.bind(authController),
-);
+  router.post(
+    ROUTES.AUTH.RESET_PASSWORD,
+    limiters.resetPasswordByIp,
+    validate(resetPasswordSchema),
+    authController.resetPassword.bind(authController),
+  );
 
-
-export default router;
+  return router;
+}

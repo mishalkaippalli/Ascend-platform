@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { isAxiosError } from 'axios'
 
 import { forgotPassword } from '../../services/auth/authService'
 import { forgotPasswordSchema } from '../../schemas/authSchema'
@@ -35,8 +36,12 @@ function ForgotPasswordPage() {
         },
       })
     } catch (error) {
-      console.error('Forgot password failed:', error)
-      setError('Unable to process your request. Please try again.')
+      if (isAxiosError<{ message?: string }>(error) && error.response?.status === 429) {
+        setError(error.response.data?.message ?? 'Too many requests. Try again later.')
+      } else {
+        console.error('Forgot password failed:', error)
+        setError('Unable to process your request. Please try again.')
+      }
     } finally {
       setIsLoading(false)
     }
