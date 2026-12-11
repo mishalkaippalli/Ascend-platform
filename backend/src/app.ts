@@ -14,6 +14,18 @@ import authorRoutes from './routes/author.routes';
 export function createApp(authRouter: Router, publisherRouter: Router) {
   const app = express();
 
+  function mountRouter(basePath: string, router: Router) {
+    app.use(
+      basePath,
+      (_req, res, next) => {
+        // Keep the router prefix available to the global error handler.
+        res.locals.routeBasePath = basePath;
+        next();
+      },
+      router,
+    );
+  }
+
   // Middlewares
   app.use(
     cors({
@@ -27,16 +39,16 @@ export function createApp(authRouter: Router, publisherRouter: Router) {
   app.use(cookieParser());
 
   // Public and resource routes
-  app.use(ROUTES.AUTH.BASE, authRouter);
-  app.use(ROUTES.BOOKS.BASE, bookRoutes);
-  app.use(ROUTES.BOOKS.BASE, bookChapterRoutes);
-  app.use(ROUTES.CATEGORIES.BASE, categoryRoutes);
-  app.use(ROUTES.USERS.BASE, userRoutes);
-  app.use(ROUTES.PUBLISHERS.BASE, publisherRouter);
-  app.use(ROUTES.AUTHORS.BASE, authorRoutes);
+  mountRouter(ROUTES.AUTH.BASE, authRouter);
+  mountRouter(ROUTES.BOOKS.BASE, bookRoutes);
+  mountRouter(ROUTES.BOOKS.BASE, bookChapterRoutes);
+  mountRouter(ROUTES.CATEGORIES.BASE, categoryRoutes);
+  mountRouter(ROUTES.USERS.BASE, userRoutes);
+  mountRouter(ROUTES.PUBLISHERS.BASE, publisherRouter);
+  mountRouter(ROUTES.AUTHORS.BASE, authorRoutes);
 
   // Admin routes
-  app.use(ROUTES.ADMIN.BASE, adminRoutes);
+  mountRouter(ROUTES.ADMIN.BASE, adminRoutes);
 
   // Error handling middleware (must be last)
   app.use(errorMiddleware);
