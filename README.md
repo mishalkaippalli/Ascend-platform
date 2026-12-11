@@ -218,6 +218,30 @@ npm run dev
 
 Use the local URL printed by Vite to access the application.
 
+### Local error logging (Windows)
+
+Open Docker Desktop. From the project root in PowerShell, start Alloy, Loki, and Grafana.
+
+```powershell
+docker compose -f observability/compose.yaml up -d
+```
+
+On later runs, you can start the existing `observability` group from Docker Desktop's **Containers** view.
+
+Stop any backend instance you already have running. Start the backend with log capture from the project root.
+
+```powershell
+.\observability\start-backend.ps1
+```
+
+Start the frontend as usual. To verify the setup, submit the login form with a test account and an incorrect password. Open [Grafana](http://localhost:3000), choose **Explore → Loki**, select **Last 5 minutes**, and run this query in **Code** mode.
+
+```logql
+{service_name="ascend-backend", event="http_error"}
+```
+
+Look for a `POST /api/auth/login` entry with status `401`. Loki retains ingested logs for 30 days. The Git-ignored capture file at `observability/logs/http-errors.ndjson` grows as errors arrive and requires separate cleanup.
+
 ### Publisher verification
 
 Deploy the backend and frontend together. Publisher signup now sends a multipart form with one registration document. MongoDB must support transactions, and the upload request limit at any reverse proxy must allow a 10 MB file plus the multipart form fields.

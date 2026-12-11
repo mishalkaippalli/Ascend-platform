@@ -1,0 +1,39 @@
+// Read the file that PowerShell writes.
+loki.source.file "ascend" {
+  targets = [{
+    __path__     = "/var/log/ascend/http-errors.ndjson",
+    service_name = "ascend-backend",
+  }]
+  forward_to = [loki.process.http_errors.receiver]
+}
+
+loki.process "http_errors" {
+  forward_to = [loki.write.ascend.receiver]
+
+  stage.json {
+    expressions    = { event = "event", time = "time" }
+    drop_malformed = true
+  }
+
+  stage.labels {
+    values = { event = "event" }
+  }
+
+  // Forward only the HTTP error records marked by Pino.
+  stage.match {
+    selector = "{service_name=\"ascend-backend\",event!=\"http_error\"}"
+    action   = "drop"
+  }
+
+  stage.timestamp {
+    source = "time"
+    format = "UnixMs"
+  }
+}
+
+// Send the selected records to Loki.
+loki.write "ascend" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

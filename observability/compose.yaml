@@ -1,0 +1,35 @@
+services:
+  loki:
+    image: grafana/loki:3.7.11
+    command: ['-config.file=/etc/loki/ascend.yaml']
+    ports:
+      - '127.0.0.1:3100:3100'
+    volumes:
+      # Give Loki its settings and keep its data across container replacements.
+      - './loki.yaml:/etc/loki/ascend.yaml:ro'
+      - 'loki-data:/loki'
+
+  alloy:
+    image: grafana/alloy:v1.22.1
+    command: ['run', '--storage.path=/var/lib/alloy/data', '/etc/alloy/ascend.alloy']
+    depends_on: [loki]
+    volumes:
+      - './alloy.alloy:/etc/alloy/ascend.alloy:ro'
+      - './logs:/var/log/ascend:ro'
+      # Keep Alloy's reading position across restarts.
+      - 'alloy-data:/var/lib/alloy/data'
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    depends_on: [loki]
+    ports:
+      - '127.0.0.1:3000:3000'
+    volumes:
+      # Load the Loki data source when Grafana starts.
+      - './grafana/datasources/loki.yaml:/etc/grafana/provisioning/datasources/loki.yaml:ro'
+      - 'grafana-data:/var/lib/grafana'
+
+volumes:
+  loki-data:
+  alloy-data:
+  grafana-data:
