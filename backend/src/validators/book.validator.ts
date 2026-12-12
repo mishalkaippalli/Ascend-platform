@@ -8,19 +8,21 @@ const bookPreviewTextSchema = z
   .min(200, 'Preview text must contain at least 200 characters.')
   .max(5000, 'Preview text cannot exceed 5,000 characters.');
 
+// Enforce the publisher form's author limit on both book requests.
+const bookAuthorIdsSchema = z
+  .array(z.string().regex(/^[0-9a-fA-F]{24}$/, AUTHOR_MESSAGES.INVALID_ID))
+  .min(1, VALIDATION_MESSAGES.BOOK_AUTHOR_REQUIRED)
+  .max(20, 'You can select a maximum of 20 authors.')
+  .refine(
+    (ids) => new Set(ids).size === ids.length,
+    VALIDATION_MESSAGES.BOOK_DUPLICATE_AUTHORS,
+  );
+
 export const createBookSchema = z.object({
   title: z.string().trim().min(1).max(200),
   description: z.string().trim().min(1).max(10000),
 
-  authorIds: z
-    .array(
-      z.string().regex(/^[0-9a-fA-F]{24}$/, AUTHOR_MESSAGES.INVALID_ID),
-    )
-    .min(1, VALIDATION_MESSAGES.BOOK_AUTHOR_REQUIRED)
-    .refine(
-      (ids) => new Set(ids).size === ids.length,
-      VALIDATION_MESSAGES.BOOK_DUPLICATE_AUTHORS,
-    ),
+  authorIds: bookAuthorIdsSchema,
 
   // Validate category IDs just like author IDs.
   categoryIds: z
@@ -46,14 +48,7 @@ export const updateBookSchema = z
 
     description: z.string().trim().min(1).max(10000).optional(),
 
-    authorIds: z
-      .array(z.string().regex(/^[0-9a-fA-F]{24}$/, AUTHOR_MESSAGES.INVALID_ID))
-      .min(1, VALIDATION_MESSAGES.BOOK_AUTHOR_REQUIRED)
-      .refine(
-        (ids) => new Set(ids).size === ids.length,
-        VALIDATION_MESSAGES.BOOK_DUPLICATE_AUTHORS,
-      )
-      .optional(),
+    authorIds: bookAuthorIdsSchema.optional(),
 
     categoryIds: z
       .array(z.string().regex(/^[0-9a-fA-F]{24}$/, VALIDATION_MESSAGES.INVALID_CATEGORY_ID))
