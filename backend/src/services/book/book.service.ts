@@ -64,6 +64,7 @@ import {
   BOOK_ASSET_CONFIG,
   PUBLIC_BOOK_ASSET_URL_EXPIRY_SECONDS,
 } from '../../constants/book-asset.constants.js';
+import { bookSubmissionFieldsSchema } from '../../validators/book.validator';
 
 
 export class BookService implements IBookService {
@@ -876,8 +877,16 @@ export class BookService implements IBookService {
       );
     }
 
-    if (book.authorIds.length === 0) {
-      throw new BadRequestError(BOOK_MESSAGES.AUTHOR_REQUIRED);
+    // Check the saved draft against the same rules as create and update.
+    const submissionFields = bookSubmissionFieldsSchema.safeParse({
+      authorIds: book.authorIds.map((id) => id.toString()),
+      previewText: book.previewText,
+    });
+
+    if (!submissionFields.success) {
+      throw new BadRequestError(
+        submissionFields.error.issues[0]?.message ?? 'Book details are invalid.',
+      );
     }
 
     if (book.categoryIds.length === 0) {
@@ -912,12 +921,6 @@ export class BookService implements IBookService {
 
     if (authors.some((author) => !author)) {
       throw new BadRequestError(BOOK_MESSAGES.INVALID_PUBLISHER_AUTHORS);
-    }
-
-    if (!book.previewText?.trim()) {
-        throw new BadRequestError(
-            "Preview text is required before submitting the book."
-        );
     }
 
     const coverImageKey = book.coverImage?.key;

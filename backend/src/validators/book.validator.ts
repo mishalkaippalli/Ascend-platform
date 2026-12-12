@@ -42,6 +42,11 @@ export const createBookSchema = z.object({
   previewText: bookPreviewTextSchema,
 });
 
+export const bookSubmissionFieldsSchema = createBookSchema.pick({
+  authorIds: true,
+  previewText: true,
+});
+
 export const updateBookSchema = z
   .object({
     title: z.string().trim().min(1).max(200).optional(),
