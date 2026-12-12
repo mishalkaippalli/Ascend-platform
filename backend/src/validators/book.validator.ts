@@ -1,6 +1,13 @@
 import { AUTHOR_MESSAGES, VALIDATION_MESSAGES } from '../constants/messages';
 import { z } from 'zod';
 
+// Keep the preview length consistent when creating or editing a book.
+const bookPreviewTextSchema = z
+  .string()
+  .trim()
+  .min(200, 'Preview text must contain at least 200 characters.')
+  .max(5000, 'Preview text cannot exceed 5,000 characters.');
+
 export const createBookSchema = z.object({
   title: z.string().trim().min(1).max(200),
   description: z.string().trim().min(1).max(10000),
@@ -30,7 +37,7 @@ export const createBookSchema = z.object({
   salePrice: z.number().finite().nonnegative().optional(),
 
   language: z.string().trim().min(1).max(50),
-  previewText: z.string().trim().min(1, "Preview text is required."),
+  previewText: bookPreviewTextSchema,
 });
 
 export const updateBookSchema = z
@@ -63,7 +70,7 @@ export const updateBookSchema = z
 
     language: z.string().trim().min(1).max(50).optional(),
 
-    previewText: z.string().trim().max(5000).optional(),
+    previewText: bookPreviewTextSchema.optional(),
   })
   .refine(
     (data) => Object.values(data).some((value) => value !== undefined),
