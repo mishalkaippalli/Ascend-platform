@@ -125,7 +125,7 @@ function AdminFooter() {
               </li>
               <li>
                 <Link
-                  to="/privacy"
+                  to="/admin/privacy"
                   className="transition hover:text-primary"
                 >
                   Privacy
