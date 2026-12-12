@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { RefreshCw } from 'lucide-react'
 import { getAdminBooks } from '../../services/admin/bookService'
 import type { AdminBooksResult, AdminBookStatus } from '../../types/adminBook'
 
@@ -63,14 +64,35 @@ export default function AdminBooksPage() {
     }))
   }
 
+  function reloadBooks() {
+    // Keep the current filters and page while requesting fresh results.
+    setQuery((current) => ({ ...current }))
+  }
+
   const currentResult = result?.query === query ? result : null
+  const isRefreshing = result !== null && !currentResult
   const data = currentResult && 'data' in currentResult ? currentResult.data : null
   const error = currentResult && 'error' in currentResult ? currentResult.error : null
 
   return (
     <div className="bg-background text-primary">
       <div className="mx-auto max-w-[1600px] space-y-6 px-4 py-10 sm:px-6 lg:px-8">
-        <h1 className="font-serif text-3xl sm:text-4xl">Manage Books</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-serif text-3xl sm:text-4xl">Manage Books</h1>
+          <button
+            type="button"
+            className={`${buttonClass} inline-flex items-center gap-2`}
+            disabled={!currentResult}
+            onClick={reloadBooks}
+          >
+            <RefreshCw
+              size={16}
+              className={isRefreshing ? 'motion-safe:animate-spin' : undefined}
+              aria-hidden="true"
+            />
+            {isRefreshing ? 'Refreshing…' : 'Refresh'}
+          </button>
+        </div>
 
         <div className="grid gap-4 rounded-2xl border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:p-5">
           <form onSubmit={handleSearch} className="space-y-1.5">
@@ -119,7 +141,7 @@ export default function AdminBooksPage() {
             <button
               type="button"
               className={buttonClass}
-              onClick={() => setQuery((current) => ({ ...current }))}
+              onClick={reloadBooks}
             >
               Try again
             </button>
