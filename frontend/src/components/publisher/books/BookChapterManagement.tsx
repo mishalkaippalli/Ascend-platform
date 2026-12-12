@@ -732,6 +732,13 @@ export default function BookChapterManagement({
           toChapterOverview(createdChapter),
         ])
         setChapters(updatedChapterList)
+
+        // Count the saved chapter while its media is still uploading.
+        onChapterCompletionChange?.({
+          total: updatedChapterList.length,
+          complete: completedChapterNumbers.length,
+          verificationFailed: verificationFailedChapterNumbers.length,
+        })
       }
 
       // Store this before uploading. If either upload fails, the next click
