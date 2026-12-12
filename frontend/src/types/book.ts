@@ -9,6 +9,11 @@ export interface CreateBookDTO {
   previewText?: string
 }
 
+// Send null to remove a saved sale price when editing a book.
+export type UpdateBookDTO = Partial<Omit<CreateBookDTO, 'salePrice'>> & {
+  salePrice?: number | null
+}
+
 // The API returns these fields after creating a draft.
 export interface CreateBookResponse {
   success: boolean
@@ -30,6 +35,7 @@ export interface UpdateBookResponse {
     title: string
     slug: string
     status: 'draft' | 'rejected'
+    salePrice: number | null
     updatedAt: string
   }
 }

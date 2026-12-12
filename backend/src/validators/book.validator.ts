@@ -59,7 +59,7 @@ export const updateBookSchema = z
 
     price: z.number().finite().nonnegative().optional(),
 
-    salePrice: z.number().finite().nonnegative().optional(),
+    salePrice: z.number().finite().nonnegative().nullable().optional(),
 
     language: z.string().trim().min(1).max(50).optional(),
 

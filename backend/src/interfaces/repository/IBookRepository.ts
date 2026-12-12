@@ -37,6 +37,13 @@ export interface IBookRepository extends IBaseRepository<
     publisherId: Types.ObjectId,
     session?: ClientSession,
   ): Promise<BookDocument | null>;
+  updateByIdAndPublisherId(
+    bookId: Types.ObjectId,
+    publisherId: Types.ObjectId,
+    allowedStatuses: readonly BookStatus[],
+    fields: Partial<IBook>,
+    removeSalePrice: boolean,
+  ): Promise<BookDocument | null>;
 
   findByPublisherIdPaginated(
     publisherId: Types.ObjectId,

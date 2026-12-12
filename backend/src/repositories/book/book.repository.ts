@@ -59,6 +59,26 @@ export class BookRepository
     return query.exec();
   }
 
+  async updateByIdAndPublisherId(
+    bookId: Types.ObjectId,
+    publisherId: Types.ObjectId,
+    allowedStatuses: readonly BookStatus[],
+    fields: Partial<IBook>,
+    removeSalePrice: boolean,
+  ): Promise<BookDocument | null> {
+    // Apply the field edits and any sale-price removal in one database write.
+    return this._model
+      .findOneAndUpdate(
+        { _id: bookId, publisherId, status: { $in: allowedStatuses } },
+        {
+          $set: fields,
+          ...(removeSalePrice ? { $unset: { salePriceInPaise: 1 } } : {}),
+        },
+        { returnDocument: 'after', runValidators: true },
+      )
+      .exec();
+  }
+
   async deleteByIdAndPublisherId(
     bookId: Types.ObjectId,
     publisherId: Types.ObjectId,

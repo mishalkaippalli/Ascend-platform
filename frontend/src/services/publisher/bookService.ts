@@ -7,6 +7,7 @@ import type {
   CreateBookDTO,
   CreateBookResponse,
   DeleteBookResponse,
+  UpdateBookDTO,
   UpdateBookResponse,
   SubmitBookResponse,
 } from '../../types/book'
@@ -55,7 +56,7 @@ export async function createBook(
 // Update the information of an existing draft instead of creating another book.
 export async function updateBook(
   bookId: string,
-  data: CreateBookDTO,
+  data: UpdateBookDTO,
 ): Promise<UpdateBookResponse['data']> {
   const response = await api.patch<UpdateBookResponse>(
     `/books/${bookId}`,

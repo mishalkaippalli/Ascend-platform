@@ -482,9 +482,13 @@ export class BookService implements IBookService {
         ? book.priceInPaise
         : toPaise(data.price, 'Price');
 
-    let effectiveSalePriceInPaise = book.salePriceInPaise;
+    // An explicit null removes the discount. Omission keeps the saved value.
+    const removeSalePrice = data.salePrice === null;
+    let effectiveSalePriceInPaise = removeSalePrice
+      ? undefined
+      : book.salePriceInPaise;
 
-    if (data.salePrice !== undefined) {
+    if (data.salePrice !== undefined && data.salePrice !== null) {
       const salePriceInPaise = toPaise(data.salePrice, 'Sale price');
 
       effectiveSalePriceInPaise = salePriceInPaise;
@@ -515,9 +519,12 @@ export class BookService implements IBookService {
       updateData.previewText = previewText;
     }
 
-    const updatedBook = await this._bookRepository.updateById(
+    const updatedBook = await this._bookRepository.updateByIdAndPublisherId(
       book._id,
+      publisher._id,
+      editableStatuses,
       updateData,
+      removeSalePrice,
     );
 
     if (!updatedBook) {
@@ -529,6 +536,10 @@ export class BookService implements IBookService {
       title: updatedBook.title,
       slug: updatedBook.slug,
       status: updatedBook.status,
+      salePrice:
+        typeof updatedBook.salePriceInPaise === 'number'
+          ? updatedBook.salePriceInPaise / 100
+          : null,
       updatedAt: updatedBook.updatedAt,
     };
   }
