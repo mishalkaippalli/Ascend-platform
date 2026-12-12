@@ -28,7 +28,7 @@ import {
 
 import type { Author, CreateAuthorDTO } from '../../types/author'
 import type { PublicCategory } from '../../types/category'
-import type { CreateBookDTO } from '../../types/book'
+import type { UpdateBookDTO } from '../../types/book'
 import type {
   PublisherBookDetails,
   PublisherBookStatus,
@@ -213,10 +213,7 @@ function isValidPrice(value: string): boolean {
   )
 }
 
-function validateBookForm(
-  form: BookFormState,
-  existingSalePrice: number | null,
-): BookFormErrors {
+function validateBookForm(form: BookFormState): BookFormErrors {
   const nextErrors: BookFormErrors = {}
   const title = form.title.trim()
   const description = form.description.trim()
@@ -261,10 +258,6 @@ function validateBookForm(
     ) {
       nextErrors.salePrice = 'Sale price must be lower than the regular price.'
     }
-  } else if (existingSalePrice !== null) {
-    // The current API does not support explicitly clearing an existing sale price.
-    nextErrors.salePrice =
-      'Removing an existing sale price is not supported yet. Keep the current sale price for now.'
   }
 
   if (!form.language.trim()) {
@@ -546,7 +539,7 @@ function PublisherBookDetailsPage() {
 
   function validateForm(): BookFormErrors {
     if (!form || !book) return {}
-    return validateBookForm(form, book.salePrice)
+    return validateBookForm(form)
   }
 
   // Save only the book information section. Media and chapters are persisted
@@ -576,7 +569,7 @@ function PublisherBookDetailsPage() {
       return true
     }
 
-    const payload: CreateBookDTO = {
+    const payload: UpdateBookDTO = {
       title: currentForm.title.trim(),
       description: currentForm.description.trim(),
       authorIds: [...currentForm.authorIds],
@@ -586,14 +579,21 @@ function PublisherBookDetailsPage() {
       previewText: currentForm.previewText.trim(),
     }
 
-    if (currentForm.salePrice.trim()) {
-      payload.salePrice = Number(currentForm.salePrice)
+    // A cleared field removes the discount. Leave unchanged prices out of the request.
+    const salePrice = currentForm.salePrice.trim()
+    const nextSalePrice = salePrice === '' ? null : Number(salePrice)
+    if (nextSalePrice !== book.salePrice) {
+      payload.salePrice = nextSalePrice
     }
 
     setIsSaving(true)
 
     try {
       const result = await updateBook(book.id, payload)
+      const savedBookForm = {
+        ...currentForm,
+        salePrice: result.salePrice === null ? '' : String(result.salePrice),
+      }
 
       setBook((current) =>
         current
@@ -605,9 +605,7 @@ function PublisherBookDetailsPage() {
               authorIds: [...currentForm.authorIds],
               categoryIds: [...currentForm.categoryIds],
               price: Number(currentForm.price),
-              salePrice: currentForm.salePrice.trim()
-                ? Number(currentForm.salePrice)
-                : current.salePrice,
+              salePrice: result.salePrice,
               language: currentForm.language.trim(),
               previewText: currentForm.previewText,
               status: result.status,
@@ -616,8 +614,8 @@ function PublisherBookDetailsPage() {
           : current,
       )
 
-      setForm(cloneForm(currentForm))
-      setSavedForm(cloneForm(currentForm))
+      setForm(cloneForm(savedBookForm))
+      setSavedForm(cloneForm(savedBookForm))
       setErrors({})
       setSaveSuccess('Book information saved successfully.')
       setIsBookDetailsExpanded(false)

@@ -14,7 +14,7 @@ import {
 import axios from 'axios'
 import { useNavigate } from 'react-router-dom'
 import type { PublicCategory } from '../../types/category'
-import type { CreateBookDTO, SubmitBookResponse } from '../../types/book'
+import type { CreateBookDTO, SubmitBookResponse, UpdateBookDTO } from '../../types/book'
 import type { BookAssetType } from '../../types/bookAsset'
 import type { Author, CreateAuthorDTO } from '../../types/author'
 import {
@@ -67,6 +67,20 @@ const initialForm = {
 }
 
 type BookFormState = typeof initialForm
+
+// Send null for a removed discount and omit an unchanged sale price.
+function toBookUpdatePayload(
+  payload: CreateBookDTO,
+  savedSalePrice: string | undefined,
+): UpdateBookDTO {
+  const { salePrice, ...fields } = payload
+  const nextSalePrice = salePrice ?? null
+  const previousSalePrice = savedSalePrice?.trim() ? Number(savedSalePrice) : null
+
+  return nextSalePrice === previousSalePrice
+    ? fields
+    : { ...fields, salePrice: nextSalePrice }
+}
 
 interface ChapterCompletionStatus {
   total: number
@@ -490,13 +504,6 @@ const handleRetryCategories = async () => {
 
     const validationErrors = validateForm()
 
-    // The current backend supports updating a sale price, but it does not yet
-    // support explicitly removing one. Prevent a misleading successful edit.
-    if (createdBook && savedForm?.salePrice && !form.salePrice.trim()) {
-      validationErrors.salePrice =
-        'Removing an existing sale price is not supported yet. Keep the current sale price for now.'
-    }
-
     setErrors(validationErrors)
 
     if (Object.keys(validationErrors).length > 0) {
@@ -524,18 +531,24 @@ const handleRetryCategories = async () => {
     try {
       if (createdBook) {
         // Edit the existing draft. Do not call POST /books/create again.
-        const result = await updateBook(createdBook.id, payload)
+        const result = await updateBook(
+          createdBook.id,
+          toBookUpdatePayload(payload, savedForm?.salePrice),
+        )
 
         setCreatedBook((current) =>
           current
             ? { ...current, title: result.title, slug: result.slug }
             : current,
         )
-        setSavedForm({
+        const nextSavedForm: BookFormState = {
           ...form,
+          salePrice: result.salePrice === null ? '' : String(result.salePrice),
           authorIds: [...form.authorIds],
           categoryIds: [...form.categoryIds],
-        })
+        }
+        setForm(nextSavedForm)
+        setSavedForm(nextSavedForm)
         setSuccessMessage('Book details updated successfully.')
         setIsBookDetailsExpanded(false)
       } else {
@@ -575,11 +588,6 @@ const handleRetryCategories = async () => {
 
     const validationErrors = validateForm()
 
-    if (savedForm?.salePrice && !form.salePrice.trim()) {
-      validationErrors.salePrice =
-        'Removing an existing sale price is not supported yet. Keep the current sale price for now.'
-    }
-
     setErrors(validationErrors)
 
     if (Object.keys(validationErrors).length > 0) {
@@ -603,9 +611,13 @@ const handleRetryCategories = async () => {
     }
 
     try {
-      const result = await updateBook(createdBook.id, payload)
+      const result = await updateBook(
+        createdBook.id,
+        toBookUpdatePayload(payload, savedForm?.salePrice),
+      )
       const nextSavedForm: BookFormState = {
         ...form,
+        salePrice: result.salePrice === null ? '' : String(result.salePrice),
         authorIds: [...form.authorIds],
         categoryIds: [...form.categoryIds],
       }

@@ -22,7 +22,7 @@ export interface IUpdateBookDTO {
 
   // Publishers enter prices in rupees.
   price?: number;
-  salePrice?: number;
+  salePrice?: number | null;
 
   language?: string;
   previewText?: string;
@@ -36,6 +36,7 @@ export interface ICreateBookResponseDTO {
 }
 
 export interface IUpdateBookResponseDTO extends ICreateBookResponseDTO {
+  salePrice: number | null;
   updatedAt: Date;
 }
 
