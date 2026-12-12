@@ -13,12 +13,16 @@ import {
   Tags,
   ShieldCheck,
 } from 'lucide-react'
+import { getAdminBooks } from '../../services/admin/bookService'
+import { getAdminPublishers } from '../../services/admin/publisherService'
 import { getAdminUsers } from '../../services/admin/userService'
 
 const statCardClass = 'rounded-2xl border border-border bg-surface p-5'
 
 function AdminDashboardPage() {
   const [registeredUsersValue, setRegisteredUsersValue] = useState('Loading...')
+  const [publishersValue, setPublishersValue] = useState('Loading...')
+  const [pendingBooksValue, setPendingBooksValue] = useState('Loading...')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -35,15 +39,45 @@ function AdminDashboardPage() {
         }
       })
 
+    // Read the total from pagination while fetching only one row.
+    void getAdminPublishers({ page: 1, limit: 1 }, controller.signal)
+      .then(({ pagination }) => {
+        if (!controller.signal.aborted) {
+          setPublishersValue(pagination.total.toLocaleString())
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setPublishersValue('Unavailable')
+        }
+      })
+
+    // Count only submissions waiting for an admin decision.
+    void getAdminBooks(
+      { page: 1, limit: 1, status: 'pending_review' },
+      controller.signal,
+    )
+      .then(({ pagination }) => {
+        if (!controller.signal.aborted) {
+          setPendingBooksValue(pagination.total.toLocaleString())
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setPendingBooksValue('Unavailable')
+        }
+      })
+
     return () => controller.abort()
   }, [])
 
   const stats = [
     {
-      label: 'Total Books',
-      value: '—',
-      description: 'Books on the platform',
+      label: 'Books Pending Review',
+      value: pendingBooksValue,
+      description: 'Submissions awaiting a review decision',
       icon: BookOpen,
+      path: '/admin/books',
     },
     {
       label: 'Registered Users',
@@ -54,9 +88,10 @@ function AdminDashboardPage() {
     },
     {
       label: 'Publishers',
-      value: '—',
+      value: publishersValue,
       description: 'Registered publisher accounts',
       icon: Building2,
+      path: '/admin/publishers',
     },
     {
       label: 'Payment Volume',
