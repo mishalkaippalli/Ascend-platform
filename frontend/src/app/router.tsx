@@ -22,6 +22,7 @@ import PublisherProfilePage from '../pages/publisher/PublisherProfilePage'
 import AdminCategoriesPage from '../pages/admin/AdminCategoriesPage'
 import AdminBooksPage from '../pages/admin/AdminBooksPage'
 import AdminBookDetailsPage from '../pages/admin/AdminBookDetailsPage'
+import AdminComingSoonPage from '../pages/admin/AdminComingSoonPage'
 import PublisherCreateBookPage from '../pages/publisher/PublisherCreateBookPage'
 import PublisherMyBooksPage from '../pages/publisher/PublisherMyBooksPage'
 import PublisherBookDetailsPage from '../pages/publisher/PublisherBookDetailsPage'
@@ -142,6 +143,39 @@ const router = createBrowserRouter([
           {
             path: '/admin/books/:bookId',
             element: <AdminBookDetailsPage />,
+          },
+          // Keep planned features under the same admin access check.
+          {
+            path: '/admin/reports',
+            element: <AdminComingSoonPage title="Reports" />,
+          },
+          {
+            path: '/admin/payments',
+            element: <AdminComingSoonPage title="Payments & Payouts" />,
+          },
+          {
+            path: '/admin/notifications',
+            element: <AdminComingSoonPage title="Notifications" />,
+          },
+          {
+            path: '/admin/payouts',
+            element: <AdminComingSoonPage title="Payouts" />,
+          },
+          {
+            path: '/admin/coupons',
+            element: <AdminComingSoonPage title="Coupons" />,
+          },
+          {
+            path: '/admin/settings',
+            element: <AdminComingSoonPage title="Settings" />,
+          },
+          {
+            path: '/admin/help',
+            element: <AdminComingSoonPage title="Admin Help" />,
+          },
+          {
+            path: '/admin/privacy',
+            element: <AdminComingSoonPage title="Privacy" />,
           },
         ],
       },

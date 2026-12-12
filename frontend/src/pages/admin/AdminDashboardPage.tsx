@@ -90,18 +90,21 @@ function AdminDashboardPage() {
       description: 'Review submitted reports and moderation items.',
       path: '/admin/reports',
       icon: ShieldCheck,
+      comingSoon: true,
     },
     {
       title: 'Payments & Payouts',
       description: 'Review payment and payout records.',
       path: '/admin/payments',
       icon: Wallet,
+      comingSoon: true,
     },
     {
       title: 'View Notifications',
       description: 'Check platform administration updates.',
       path: '/admin/notifications',
       icon: Bell,
+      comingSoon: true,
     },
   ]
 
@@ -174,7 +177,7 @@ function AdminDashboardPage() {
 
           <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {quickActions.map(
-              ({ title, description, path, icon: Icon }) => (
+              ({ title, description, path, icon: Icon, comingSoon }) => (
                 <Link
                   key={title}
                   to={path}
@@ -191,7 +194,14 @@ function AdminDashboardPage() {
                     />
                   </div>
 
-                  <h3 className="mt-4 font-semibold">{title}</h3>
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <h3 className="font-semibold">{title}</h3>
+                    {comingSoon && (
+                      <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
+                        Coming soon
+                      </span>
+                    )}
+                  </div>
 
                   <p className="mt-2 text-sm leading-6 text-secondary">
                     {description}
