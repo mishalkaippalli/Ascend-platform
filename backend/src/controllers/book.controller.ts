@@ -15,6 +15,7 @@ import type {
   ICompleteBookAssetUploadDTO,
 } from '../dtos/book-asset.dto.js';
 
+import type { IGetPublishedBooksQueryDTO } from '../dtos/public-book.dto';
 import type { IGetPublisherBooksQueryDTO } from '../dtos/publisher-book.dto';
 
 export class BookController {
@@ -162,6 +163,19 @@ export class BookController {
       HttpStatusCode.OK,
       'Book submitted for verification successfully.',
       submittedBook,
+    );
+  }
+
+  async getPublishedBooks(_req: Request, res: Response): Promise<void> {
+    const { page, limit } = res.locals
+      .validatedQuery as IGetPublishedBooksQueryDTO;
+    const result = await this._bookService.getPublishedBooks(page, limit);
+
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Published books retrieved successfully.',
+      result,
     );
   }
 

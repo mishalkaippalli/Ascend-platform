@@ -54,6 +54,7 @@ import type {
   ICompleteBookAssetUploadResponseDTO,
 } from '../../dtos/book-asset.dto.js';
 
+import type { IGetPublishedBooksResultDTO } from '../../dtos/public-book.dto';
 import type {
   IGetPublisherBooksQueryDTO,
   IGetPublisherBooksResultDTO,
@@ -1093,6 +1094,58 @@ export class BookService implements IBookService {
         total,
         totalPages: Math.ceil(total / query.limit),
       },
+    };
+  }
+
+  async getPublishedBooks(
+    page: number,
+    limit: number,
+  ): Promise<IGetPublishedBooksResultDTO> {
+    const { books, total } = await this._bookRepository.findPublishedBooks(
+      page,
+      limit,
+    );
+    const { visibility, folder } = BOOK_ASSET_CONFIG.coverImage;
+
+    const cards = await Promise.all(
+      books.map(async (book) => {
+        const coverPrefix = `publishers/${book.publisherId}/books/${book.id}/${visibility}/${folder}/`;
+        const coverKey = book.coverImageKey;
+        const fileName = coverKey?.startsWith(coverPrefix)
+          ? coverKey.slice(coverPrefix.length)
+          : '';
+
+        // Sign only a cover file directly inside this book's cover folder.
+        const coverImageUrl =
+          coverKey &&
+          fileName &&
+          !/[/\\]/.test(fileName) &&
+          fileName !== '.' &&
+          fileName !== '..'
+            ? await this._storageService.generateDownloadUrl(
+                coverKey,
+                PUBLIC_BOOK_ASSET_URL_EXPIRY_SECONDS,
+              )
+            : null;
+
+        return {
+          id: book.id,
+          slug: book.slug,
+          title: book.title,
+          authorNames: book.authorNames,
+          categories: book.categories,
+          language: book.language?.trim() || null,
+          coverImageUrl,
+          price: book.priceInPaise / 100,
+          salePrice:
+            book.salePriceInPaise === null ? null : book.salePriceInPaise / 100,
+        };
+      }),
+    );
+
+    return {
+      books: cards,
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
 

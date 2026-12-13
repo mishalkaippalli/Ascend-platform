@@ -13,12 +13,42 @@ import {
   Sun,
   Moon,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { PublishedBookCard } from '../components/books/PublishedBookCard'
 import { useTheme } from '../hooks/useTheme'
+import { getPublishedBooks } from '../services/bookCatalogService'
+import type { PublishedBook } from '../types/publicBook'
+
+type LatestBooksState =
+  | { status: 'loading' }
+  | { status: 'ready'; books: PublishedBook[] }
+  | { status: 'error' }
 
 function HomePage() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [latestBooks, setLatestBooks] = useState<LatestBooksState>({
+    status: 'loading',
+  })
   const { theme, setTheme } = useTheme()
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    getPublishedBooks({ limit: 6 }, controller.signal)
+      .then(({ books }) => {
+        if (!controller.signal.aborted) {
+          setLatestBooks({ status: 'ready', books })
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setLatestBooks({ status: 'error' })
+        }
+      })
+
+    // Cancel the catalog request when the visitor leaves the homepage.
+    return () => controller.abort()
+  }, [])
 
   // Switch between light and dark while keeping the preference in ThemeProvider.
   const toggleTheme = () => {
@@ -267,6 +297,45 @@ function HomePage() {
               One platform. More ways to experience content.
             </p>
           </div>
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="latest-books-heading"
+        className="border-t border-border"
+      >
+        <div className="mx-auto max-w-7xl px-6 py-12 sm:py-16 lg:px-10">
+          <h2
+            id="latest-books-heading"
+            className="font-serif text-3xl sm:text-4xl"
+          >
+            Latest books
+          </h2>
+
+          {latestBooks.status === 'loading' && (
+            <p role="status" className="mt-5 text-sm text-secondary">
+              Loading books…
+            </p>
+          )}
+          {latestBooks.status === 'error' && (
+            <p role="alert" className="mt-5 text-sm text-error">
+              Couldn’t load books.
+            </p>
+          )}
+          {latestBooks.status === 'ready' &&
+            (latestBooks.books.length > 0 ? (
+              <ul className="mt-6 grid grid-cols-1 gap-5 min-[400px]:grid-cols-2 md:grid-cols-3">
+                {latestBooks.books.map((book) => (
+                  <li key={book.id} className="min-w-0">
+                    <PublishedBookCard book={book} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-5 text-sm text-secondary">
+                No books published yet.
+              </p>
+            ))}
         </div>
       </section>
 

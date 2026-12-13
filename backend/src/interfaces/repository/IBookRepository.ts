@@ -23,6 +23,19 @@ export interface IPaginatedBooksResult {
   total: number;
 }
 
+export interface IPublishedBookListRow {
+  id: string;
+  publisherId: string;
+  slug: string;
+  title: string;
+  authorNames: string[];
+  categories: { id: string; name: string }[];
+  language: string | null;
+  coverImageKey: string | null;
+  priceInPaise: number;
+  salePriceInPaise: number | null;
+}
+
 export interface IBookRepository extends IBaseRepository<
   IBook,
   Partial<IBook>,
@@ -53,6 +66,11 @@ export interface IBookRepository extends IBaseRepository<
   findAdminBooks(
     query: IGetAdminBooksQueryDTO,
   ): Promise<{ books: IGetAdminBooksResultDTO['books']; total: number }>;
+
+  findPublishedBooks(
+    page: number,
+    limit: number,
+  ): Promise<{ books: IPublishedBookListRow[]; total: number }>;
 
   applyReviewDecision(
     bookId: Types.ObjectId,

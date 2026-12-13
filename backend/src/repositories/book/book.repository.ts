@@ -1,9 +1,10 @@
 import { Types } from 'mongoose';
 
-import {
+import type {
   IBookRepository,
   IFindPublisherBooksOptions,
   IPaginatedBooksResult,
+  IPublishedBookListRow,
 } from '../../interfaces/repository/IBookRepository';
 import type { ClientSession, PipelineStage } from 'mongoose';
 
@@ -18,7 +19,9 @@ import {
   ChatbotIndexingStatus,
 } from '../../types/book.types';
 
+import { Author } from '../../models/author/author.model';
 import { Book, BookDocument, IBook } from '../../models/book/book.model';
+import { Category } from '../../models/category/category.model';
 import { Publisher } from '../../models/publisher/publisher.model';
 import { User } from '../../models/user/user.model';
 import { BaseRepository } from '../base.repository';
@@ -221,6 +224,84 @@ export class BookRepository
         count: { total: number }[];
       }>(pipeline)
       .allowDiskUse(true)
+      .exec();
+
+    return {
+      books: result?.books ?? [],
+      total: result?.count[0]?.total ?? 0,
+    };
+  }
+
+  async findPublishedBooks(
+    page: number,
+    limit: number,
+  ): Promise<{ books: IPublishedBookListRow[]; total: number }> {
+    const skip = Math.min((page - 1) * limit, Number.MAX_SAFE_INTEGER);
+    const pipeline: PipelineStage[] = [
+      { $match: { status: BookStatus.PUBLISHED } },
+      { $sort: { publishedAt: -1, _id: -1 } },
+      // Count all matches, but look up names only for the requested page.
+      {
+        $facet: {
+          books: [
+            { $skip: skip },
+            { $limit: limit },
+            {
+              $lookup: {
+                from: Author.collection.name,
+                localField: 'authorIds',
+                foreignField: '_id',
+                let: { bookAuthorIds: '$authorIds' },
+                pipeline: [
+                  {
+                    $set: {
+                      position: { $indexOfArray: ['$$bookAuthorIds', '$_id'] },
+                    },
+                  },
+                  { $sort: { position: 1 } },
+                  { $project: { _id: 0, name: 1 } },
+                ],
+                as: 'authors',
+              },
+            },
+            {
+              $lookup: {
+                from: Category.collection.name,
+                localField: 'categoryIds',
+                foreignField: '_id',
+                pipeline: [
+                  { $match: { isActive: true } },
+                  { $sort: { name: 1, _id: 1 } },
+                  { $project: { _id: 0, id: { $toString: '$_id' }, name: 1 } },
+                ],
+                as: 'categories',
+              },
+            },
+            {
+              $project: {
+                _id: 0,
+                id: { $toString: '$_id' },
+                publisherId: { $toString: '$publisherId' },
+                slug: 1,
+                title: 1,
+                authorNames: '$authors.name',
+                categories: 1,
+                language: { $ifNull: ['$language', null] },
+                coverImageKey: { $ifNull: ['$coverImage.key', null] },
+                priceInPaise: 1,
+                salePriceInPaise: { $ifNull: ['$salePriceInPaise', null] },
+              },
+            },
+          ],
+          count: [{ $count: 'total' }],
+        },
+      },
+    ];
+
+    const [result] = await this._model
+      .aggregate<{ books: IPublishedBookListRow[]; count: { total: number }[] }>(
+        pipeline,
+      )
       .exec();
 
     return {
