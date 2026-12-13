@@ -13,6 +13,7 @@ export const ROUTES = {
   },
   BOOKS: {
     BASE: '/api/books',
+    LIST: '/',
     CREATE: '/create',
     BY_ID: '/:bookId',
     ASSET_UPLOAD_URL: '/:bookId/assets/upload-url',

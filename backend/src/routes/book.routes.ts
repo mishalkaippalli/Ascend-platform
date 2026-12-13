@@ -8,14 +8,21 @@ import {
 } from '../config/dependencies';
 
 import { UserRole } from '../types/auth.types';
-import { validate } from '../middlewares/validate.middleware';
+import { validate, validateQuery } from '../middlewares/validate.middleware';
 import { createBookSchema, updateBookSchema } from '../validators/book.validator';
+import { publicBooksQuerySchema } from '../validators/public-book.validator';
 import {
   generateBookAssetUploadUrlSchema,
   completeBookAssetUploadSchema
 } from '../validators/book-asset.validator';
 
 const router = Router();
+
+router.get(
+  ROUTES.BOOKS.LIST,
+  validateQuery(publicBooksQuerySchema),
+  bookController.getPublishedBooks.bind(bookController),
+);
 
 router.post(
   ROUTES.BOOKS.CREATE,
