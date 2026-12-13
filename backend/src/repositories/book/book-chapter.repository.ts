@@ -1,6 +1,9 @@
 import type { ClientSession, Types } from 'mongoose';
 
-import type { IBookChapterRepository } from '../../interfaces/repository/IBookChapterRepository';
+import type {
+  BookChapterOverviewRecord,
+  IBookChapterRepository,
+} from '../../interfaces/repository/IBookChapterRepository';
 
 import {
   BookChapter,
@@ -41,6 +44,37 @@ export class BookChapterRepository
       query.session(session);
     }
     return query.exec();
+  }
+
+  async findOverviewByBookId(
+    bookId: Types.ObjectId,
+  ): Promise<BookChapterOverviewRecord[]> {
+    const hasContent = (field: string) => ({
+      $cond: [
+        { $eq: [{ $type: field }, 'string'] },
+        { $ne: [{ $trim: { input: field } }, ''] },
+        false,
+      ],
+    });
+
+    // Compute availability in MongoDB without returning the content or media keys.
+    return BookChapter.aggregate<BookChapterOverviewRecord>([
+      { $match: { bookId } },
+      { $sort: { chapterNumber: 1 } },
+      {
+        $project: {
+          _id: 0,
+          chapterNumber: 1,
+          title: 1,
+          summary: 1,
+          formats: {
+            text: hasContent('$readingContent'),
+            audio: hasContent('$media.audio.key'),
+            video: hasContent('$media.video.key'),
+          },
+        },
+      },
+    ]).exec();
   }
 
   async deleteByBookId(

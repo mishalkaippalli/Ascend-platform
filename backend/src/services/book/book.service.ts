@@ -27,7 +27,10 @@ import type { IStorageCleanupTaskRepository } from '../../interfaces/repository/
 
 import { BookStatus } from '../../types/book.types';
 import { StorageCleanupReason } from '../../types/storage.types';
-import { PublisherVerificationStatus } from '../../types/publisher.types';
+import {
+  PublisherType,
+  PublisherVerificationStatus,
+} from '../../types/publisher.types';
 
 import { BadRequestError } from '../../errors/bad-request.error';
 import { ConflictError } from '../../errors/conflict.error';
@@ -48,13 +51,17 @@ import { IStorageService } from '../../interfaces/service/storage/IStorageServic
 import { randomUUID } from 'node:crypto';
 
 import type {
+  BookAssetType,
   IGenerateBookAssetUploadUrlDTO,
   IGenerateBookAssetUploadUrlResponseDTO,
   ICompleteBookAssetUploadDTO,
   ICompleteBookAssetUploadResponseDTO,
 } from '../../dtos/book-asset.dto.js';
 
-import type { IGetPublishedBooksResultDTO } from '../../dtos/public-book.dto';
+import type {
+  IGetPublishedBooksResultDTO,
+  IPublishedBookDetailsDTO,
+} from '../../dtos/public-book.dto';
 import type {
   IGetPublisherBooksQueryDTO,
   IGetPublisherBooksResultDTO,
@@ -1105,28 +1112,15 @@ export class BookService implements IBookService {
       page,
       limit,
     );
-    const { visibility, folder } = BOOK_ASSET_CONFIG.coverImage;
 
     const cards = await Promise.all(
       books.map(async (book) => {
-        const coverPrefix = `publishers/${book.publisherId}/books/${book.id}/${visibility}/${folder}/`;
-        const coverKey = book.coverImageKey;
-        const fileName = coverKey?.startsWith(coverPrefix)
-          ? coverKey.slice(coverPrefix.length)
-          : '';
-
-        // Sign only a cover file directly inside this book's cover folder.
-        const coverImageUrl =
-          coverKey &&
-          fileName &&
-          !/[/\\]/.test(fileName) &&
-          fileName !== '.' &&
-          fileName !== '..'
-            ? await this._storageService.generateDownloadUrl(
-                coverKey,
-                PUBLIC_BOOK_ASSET_URL_EXPIRY_SECONDS,
-              )
-            : null;
+        const coverImageUrl = await this.signPublicBookAsset(
+          book.publisherId,
+          book.id,
+          'coverImage',
+          book.coverImageKey,
+        );
 
         return {
           id: book.id,
@@ -1147,6 +1141,135 @@ export class BookService implements IBookService {
       books: cards,
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
+  }
+
+  async getPublishedBookDetails(
+    slug: string,
+  ): Promise<IPublishedBookDetailsDTO> {
+    const book = await this._bookRepository.findPublishedBookBySlug(slug);
+    if (!book) {
+      throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
+    }
+
+    const bookId = book._id.toString();
+    const publisherId = book.publisherId.toString();
+    const [
+      publisher,
+      authors,
+      categories,
+      chapters,
+      coverImageUrl,
+      videoUrl,
+      audioUrl,
+    ] = await Promise.all([
+      this._publisherRepository.findById(book.publisherId),
+      Promise.all(
+        (book.authorIds ?? []).map((authorId) =>
+          this._authorRepository.findByIdAndPublisherId(
+            authorId,
+            book.publisherId,
+          ),
+        ),
+      ),
+      this._categoryRepository.findActiveByIds(book.categoryIds ?? []),
+      this._bookChapterRepository.findOverviewByBookId(book._id),
+      this.signPublicBookAsset(
+        publisherId,
+        bookId,
+        'coverImage',
+        book.coverImage?.key,
+      ),
+      this.signPublicBookAsset(
+        publisherId,
+        bookId,
+        'promotionalVideo',
+        book.promotionalVideo?.key,
+      ),
+      this.signPublicBookAsset(
+        publisherId,
+        bookId,
+        'audioPreview',
+        book.audioPreview?.key,
+      ),
+    ]);
+
+    // Use the organization's name for organization publishers.
+    const publisherName =
+      publisher?.publisherType === PublisherType.INDIVIDUAL
+        ? (await this._userRepository.findById(publisher.userId))?.name
+        : publisher?.organizationName;
+
+    return {
+      id: bookId,
+      slug: book.slug,
+      title: book.title,
+      description: book.description,
+      publisherName: publisherName?.trim() || null,
+      authorNames: authors.flatMap((author) => (author ? [author.name] : [])),
+      categories: categories.map((category) => ({
+        id: category._id.toString(),
+        name: category.name,
+      })),
+      language: book.language?.trim() || null,
+      coverImageUrl,
+      price: book.priceInPaise / 100,
+      salePrice:
+        book.salePriceInPaise == null ? null : book.salePriceInPaise / 100,
+      previewText: book.previewText ?? '',
+      promotionalVideo:
+        videoUrl && book.promotionalVideo
+          ? {
+              url: videoUrl,
+              durationSeconds: book.promotionalVideo.durationSeconds,
+            }
+          : null,
+      audioPreview:
+        audioUrl && book.audioPreview
+          ? {
+              url: audioUrl,
+              durationSeconds: book.audioPreview.durationSeconds,
+            }
+          : null,
+      totalChapters: chapters.length,
+      chapters: chapters.map((chapter) => ({
+        chapterNumber: chapter.chapterNumber,
+        title: chapter.title,
+        ...(chapter.summary ? { summary: chapter.summary } : {}),
+        formats: {
+          text: chapter.formats.text,
+          audio: chapter.formats.audio,
+          video: chapter.formats.video,
+        },
+      })),
+    };
+  }
+
+  private async signPublicBookAsset(
+    publisherId: string,
+    bookId: string,
+    assetType: BookAssetType,
+    key: string | null | undefined,
+  ): Promise<string | null> {
+    const { visibility, folder } = BOOK_ASSET_CONFIG[assetType];
+    const prefix = `publishers/${publisherId}/books/${bookId}/${visibility}/${folder}/`;
+
+    // Only sign files directly inside this book's public asset folder.
+    if (visibility !== 'public' || !key?.startsWith(prefix)) return null;
+
+    const fileName = key.slice(prefix.length);
+    if (
+      !fileName ||
+      /[/\\]/.test(fileName) ||
+      fileName === '.' ||
+      fileName === '..'
+    ) {
+      return null;
+    }
+
+    return this._storageService.generateDownloadUrl(
+      key,
+      PUBLIC_BOOK_ASSET_URL_EXPIRY_SECONDS,
+    );
   }
 
   async getAdminBookDetails(bookId: string): Promise<IAdminBookDetailsDTO> {

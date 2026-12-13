@@ -24,6 +24,11 @@ router.get(
   bookController.getPublishedBooks.bind(bookController),
 );
 
+router.get(
+  ROUTES.BOOKS.BY_SLUG,
+  bookController.getPublishedBookDetails.bind(bookController),
+);
+
 router.post(
   ROUTES.BOOKS.CREATE,
   authenticateMiddleware.execute.bind(authenticateMiddleware),

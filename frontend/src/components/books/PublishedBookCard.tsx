@@ -1,35 +1,26 @@
-import { BookOpen } from 'lucide-react'
-import { useState } from 'react'
+import { useId } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import type { PublishedBook } from '../../types/publicBook'
-
-const priceFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-})
+import { PublishedBookCover } from './PublishedBookCover'
+import { PublishedBookPrice } from './PublishedBookPrice'
 
 export function PublishedBookCard({ book }: { book: PublishedBook }) {
-  const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null)
-  const coverUrl = book.coverImageUrl
+  const titleId = useId()
+  const { pathname } = useLocation()
 
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-xl border border-muted/40 bg-background">
-      <div className="relative grid aspect-[4/5] place-items-center overflow-hidden bg-surface">
-        {coverUrl && coverUrl !== failedCoverUrl ? (
-          <img
-            src={coverUrl}
-            alt=""
-            loading="lazy"
-            className="absolute inset-0 h-full w-full object-contain"
-            onError={() => setFailedCoverUrl(coverUrl)}
-          />
-        ) : (
-          <BookOpen aria-hidden="true" size={36} className="text-muted" />
-        )}
-      </div>
+    <Link
+      to={`/books/${encodeURIComponent(book.slug)}`}
+      state={{ fromHome: pathname === '/' }}
+      aria-labelledby={titleId}
+      className="group flex h-full flex-col overflow-hidden rounded-xl border border-muted/40 bg-background transition hover:border-accent hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+    >
+      <PublishedBookCover url={book.coverImageUrl} className="aspect-[4/5]" />
 
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <h3 className="break-words font-semibold">{book.title}</h3>
+        <h3 id={titleId} className="break-words font-semibold group-hover:underline">
+          {book.title}
+        </h3>
 
         {book.authorNames.length > 0 && (
           <p className="break-words text-sm text-secondary">
@@ -56,23 +47,12 @@ export function PublishedBookCard({ book }: { book: PublishedBook }) {
           </p>
         )}
 
-        <p className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-2 text-sm font-semibold">
-          {book.salePrice === null ? (
-            priceFormatter.format(book.price)
-          ) : (
-            <>
-              <span>
-                <span className="sr-only">Sale price </span>
-                {priceFormatter.format(book.salePrice)}
-              </span>
-              <span className="font-normal text-secondary">
-                <span className="sr-only">Original price </span>
-                <s>{priceFormatter.format(book.price)}</s>
-              </span>
-            </>
-          )}
-        </p>
+        <PublishedBookPrice
+          price={book.price}
+          salePrice={book.salePrice}
+          className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-2 text-sm font-semibold"
+        />
       </div>
-    </article>
+    </Link>
   )
 }

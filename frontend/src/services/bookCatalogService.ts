@@ -1,6 +1,6 @@
 import api from './api/axios'
 import type { ApiResponse } from '../types/publisherVerification'
-import type { PublishedBooksResult } from '../types/publicBook'
+import type { PublishedBookDetails, PublishedBooksResult } from '../types/publicBook'
 
 export async function getPublishedBooks(
   params: { page?: number; limit?: number } = {},
@@ -10,6 +10,18 @@ export async function getPublishedBooks(
     params,
     signal,
   })
+
+  return response.data.data
+}
+
+export async function getPublishedBookDetails(
+  slug: string,
+  signal?: AbortSignal,
+): Promise<PublishedBookDetails> {
+  const response = await api.get<ApiResponse<PublishedBookDetails>>(
+    `/books/${encodeURIComponent(slug)}`,
+    { signal },
+  )
 
   return response.data.data
 }

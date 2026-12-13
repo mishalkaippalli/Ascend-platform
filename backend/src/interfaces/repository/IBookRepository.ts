@@ -36,12 +36,33 @@ export interface IPublishedBookListRow {
   salePriceInPaise: number | null;
 }
 
+export type IPublishedBookDetailsRecord = Pick<
+  IBook,
+  | 'publisherId'
+  | 'slug'
+  | 'title'
+  | 'description'
+  | 'authorIds'
+  | 'categoryIds'
+  | 'language'
+  | 'coverImage'
+  | 'previewText'
+  | 'promotionalVideo'
+  | 'audioPreview'
+  | 'priceInPaise'
+  | 'salePriceInPaise'
+> & { _id: Types.ObjectId };
+
 export interface IBookRepository extends IBaseRepository<
   IBook,
   Partial<IBook>,
   Partial<IBook>
 > {
   findBySlug(slug: string): Promise<BookDocument | null>;
+
+  findPublishedBookBySlug(
+    slug: string,
+  ): Promise<IPublishedBookDetailsRecord | null>;
 
   findByPublisherId(publisherId: Types.ObjectId): Promise<BookDocument[]>;
 

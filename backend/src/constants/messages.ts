@@ -46,6 +46,7 @@ export const VALIDATION_MESSAGES = {
 export const BOOK_MESSAGES = {
   NOT_FOUND: 'Book not found.',
   INVALID_ID: 'Invalid book ID.',
+  INVALID_SLUG: 'Invalid book slug.',
   TITLE_REQUIRED: 'Book title is required.',
   INVALID_SLUG_SOURCE: 'The book title must contain characters that can form a slug.',
   INVALID_AUTHOR_IDS: 'One or more author IDs are invalid.',
