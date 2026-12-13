@@ -68,28 +68,20 @@ export const adminPublishersQuerySchema = z.object({
 });
 
 const DOCUMENT_FORMATS = new Map([
-  ['application/pdf', { extension: 'pdf', signature: Buffer.from('%PDF-') }],
+  ['application/pdf', Buffer.from('%PDF-')],
   [
     'image/jpeg',
-    { extension: 'jpg', signature: Buffer.from([0xff, 0xd8, 0xff]) },
+    Buffer.from([0xff, 0xd8, 0xff]),
   ],
   [
     'image/png',
-    {
-      extension: 'png',
-      signature: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    },
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
   ],
 ]);
 
-export function registrationDocumentFilename(contentType: string) {
-  const extension = DOCUMENT_FORMATS.get(contentType)?.extension ?? 'bin';
-  return `publisher-registration.${extension}`;
-}
-
 function detectUploadContentType(file: IPublisherDocumentUpload) {
   return [...DOCUMENT_FORMATS].find(
-    ([contentType, { signature }]) =>
+    ([contentType, signature]) =>
       (file.mimetype === contentType ||
         file.mimetype === 'application/octet-stream') &&
       file.buffer.subarray(0, signature.length).equals(signature),

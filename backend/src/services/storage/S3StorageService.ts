@@ -54,6 +54,36 @@ export class S3StorageService implements IStorageService {
     });
   }
 
+  async readPrivateObject(
+    key: string,
+    expected: { contentType: string; sizeBytes: number },
+    signal: AbortSignal,
+  ): Promise<Buffer | null> {
+    try {
+      const response = await this._s3Client.send(
+        new GetObjectCommand({ Bucket: this._bucketName, Key: key }),
+        { abortSignal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]) },
+      );
+      const body = response.Body;
+      if (
+        !body ||
+        response.ContentType !== expected.contentType ||
+        response.ContentLength !== expected.sizeBytes
+      ) {
+        if (body && 'destroy' in body) body.destroy();
+        return null;
+      }
+
+      const bytes = await body.transformToByteArray();
+      return bytes.length === expected.sizeBytes ? Buffer.from(bytes) : null;
+    } catch (error) {
+      if (error instanceof Error && ['NoSuchKey', 'NotFound'].includes(error.name)) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
   async uploadPrivateObject(key: string, contentType: string, body: Buffer): Promise<void> {
     await this._s3Client.send(new PutObjectCommand({
       Bucket: this._bucketName,

@@ -67,9 +67,9 @@ export async function getMyProfile(): Promise<PublisherProfile> {
 }
 
 export async function getMyRegistrationDocument(signal?: AbortSignal) {
-  const response = await api.get<{
-    data: { documentId: string; url: string }
-  }>('/publishers/me/registration-document', { signal })
-
-  return response.data.data
+  const response = await api.get<Blob>('/publishers/me/registration-document', {
+    signal,
+    responseType: 'blob',
+  })
+  return { documentId: response.headers['x-document-id'], file: response.data }
 }

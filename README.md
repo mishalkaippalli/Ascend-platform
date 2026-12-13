@@ -250,7 +250,7 @@ Loki manages its own 30-day retention. Alloy also reads the older undated `http-
 
 Deploy the backend and frontend together. Publisher signup now sends a multipart form with one registration document. MongoDB must support transactions, and the upload request limit at any reverse proxy must allow a 10 MB file plus the multipart form fields.
 
-Keep `publishers/*/private/registration/*` outside public S3 and CDN access. Grant the backend permission to upload, read, and delete objects in that prefix. Admins view documents in a browser tab through signed URLs that expire after 60 seconds. Existing approvals carry forward, and publishers with older pending applications can submit their document from their profile.
+Keep `publishers/*/private/registration/*` outside public S3 and CDN access. Grant the backend permission to upload, read, and delete objects in that prefix. Admins and publishers preview registration documents through authenticated API routes. The backend reads the file from S3 and the preview stays inside the application. Existing approvals carry forward, and publishers with older pending applications can submit their document from their profile.
 
 Run the publisher integration test against a local MongoDB replica set. The test creates a disposable database and substitutes S3, Redis OTP, and email delivery.
 

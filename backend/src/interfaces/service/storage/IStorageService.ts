@@ -22,6 +22,12 @@ export interface IStorageService {
     disposition?: string,
   ): Promise<string>;
 
+  readPrivateObject(
+    key: string,
+    expected: { contentType: string; sizeBytes: number },
+    signal: AbortSignal,
+  ): Promise<Buffer | null>;
+
   uploadPrivateObject(key: string, contentType: string, body: Buffer): Promise<void>;
 
   // Check whether the uploaded object exists and retrieve its metadata.
