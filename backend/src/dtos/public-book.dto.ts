@@ -25,3 +25,28 @@ export interface IGetPublishedBooksResultDTO {
     totalPages: number;
   };
 }
+
+export interface IPublishedBookDetailsDTO {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  publisherName: string | null;
+  authorNames: string[];
+  categories: { id: string; name: string }[];
+  language: string | null;
+  coverImageUrl: string | null;
+  price: number;
+  salePrice: number | null;
+  previewText: string;
+  promotionalVideo: { url: string; durationSeconds: number } | null;
+  audioPreview: { url: string; durationSeconds: number } | null;
+  totalChapters: number;
+  // Chapter metadata for the public table of contents.
+  chapters: {
+    chapterNumber: number;
+    title: string;
+    summary?: string;
+    formats: { text: boolean; audio: boolean; video: boolean };
+  }[];
+}

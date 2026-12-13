@@ -179,6 +179,23 @@ export class BookController {
     );
   }
 
+  async getPublishedBookDetails(req: Request, res: Response): Promise<void> {
+    const { slug } = req.params;
+
+    if (typeof slug !== 'string' || !/^[a-z0-9-]+$/.test(slug)) {
+      throw new BadRequestError(BOOK_MESSAGES.INVALID_SLUG);
+    }
+
+    const book = await this._bookService.getPublishedBookDetails(slug);
+
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Published book retrieved successfully.',
+      book,
+    );
+  }
+
   async getAdminBooks(_req: Request, res: Response): Promise<void> {
     const query = res.locals.validatedQuery as IGetAdminBooksQueryDTO;
     const result = await this._bookService.getAdminBooks(query);

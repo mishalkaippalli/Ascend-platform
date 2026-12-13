@@ -7,6 +7,11 @@ import type {
   IBookChapter,
 } from '../../models/book/book-chapter.model';
 
+export type BookChapterOverviewRecord = Pick<
+  IBookChapter,
+  'chapterNumber' | 'title' | 'summary'
+> & { formats: { text: boolean; audio: boolean; video: boolean } };
+
 export interface IBookChapterRepository
   extends IBaseRepository<
     IBookChapter,
@@ -23,6 +28,10 @@ export interface IBookChapterRepository
     bookId: Types.ObjectId,
     session?: ClientSession,
   ): Promise<BookChapterDocument[]>;
+
+  findOverviewByBookId(
+    bookId: Types.ObjectId,
+  ): Promise<BookChapterOverviewRecord[]>;
 
   deleteByBookId(
     bookId: Types.ObjectId,

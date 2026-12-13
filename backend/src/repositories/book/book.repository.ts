@@ -4,6 +4,7 @@ import type {
   IBookRepository,
   IFindPublisherBooksOptions,
   IPaginatedBooksResult,
+  IPublishedBookDetailsRecord,
   IPublishedBookListRow,
 } from '../../interfaces/repository/IBookRepository';
 import type { ClientSession, PipelineStage } from 'mongoose';
@@ -37,6 +38,32 @@ export class BookRepository
 
   async findBySlug(slug: string): Promise<BookDocument | null> {
     return this._model.findOne({ slug }).exec();
+  }
+
+  async findPublishedBookBySlug(
+    slug: string,
+  ): Promise<IPublishedBookDetailsRecord | null> {
+    // Select only the fields needed to build the public book details response.
+    return this._model
+      .findOne({ slug, status: BookStatus.PUBLISHED })
+      .select({
+        _id: 1,
+        publisherId: 1,
+        slug: 1,
+        title: 1,
+        description: 1,
+        authorIds: 1,
+        categoryIds: 1,
+        language: 1,
+        coverImage: 1,
+        previewText: 1,
+        promotionalVideo: 1,
+        audioPreview: 1,
+        priceInPaise: 1,
+        salePriceInPaise: 1,
+      })
+      .lean<IPublishedBookDetailsRecord>()
+      .exec();
   }
 
   async findByPublisherId(
