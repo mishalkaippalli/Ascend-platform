@@ -58,11 +58,11 @@ export async function getPublisherRegistrationDocument(
   publisherId: string,
   signal?: AbortSignal,
 ) {
-  const response = await api.get<ApiResponse<{ documentId: string; url: string }>>(
+  const response = await api.get<Blob>(
     `/admin/publishers/${publisherId}/registration-document`,
-    { signal },
+    { signal, responseType: 'blob' },
   )
-  return response.data.data
+  return { documentId: response.headers['x-document-id'], file: response.data }
 }
 
 export async function setPublisherAccountStatus(publisherId: string, isActive: boolean) {

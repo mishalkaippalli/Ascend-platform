@@ -37,12 +37,11 @@ import {
 } from '../../types/publisher.types';
 import { StorageCleanupReason } from '../../types/storage.types';
 import {
-  registrationDocumentFilename,
+  MAX_REGISTRATION_DOCUMENT_SIZE,
   validatePublisherPhoto,
   validateRegistrationDocument,
 } from '../../validators/publisher.validator';
 
-const DOCUMENT_LINK_LIFETIME_SECONDS = 60;
 const PROFILE_PHOTO_LINK_LIFETIME_SECONDS = 600;
 const UPLOAD_CLEANUP_DELAY_MS = 30 * 60 * 1000;
 
@@ -161,14 +160,14 @@ export class PublisherService implements IPublisherService {
       .map((publisher) => PublisherMapper.toPendingListItem(publisher));
   }
 
-  async getRegistrationDocument(publisherId: string) {
+  async getRegistrationDocument(publisherId: string, signal: AbortSignal) {
     const publisher = await this.findPublisher(publisherId);
-    return this.signRegistrationDocument(publisher.registrationDocument);
+    return this.readRegistrationDocument(publisher.registrationDocument, signal);
   }
 
-  async getMyRegistrationDocument(userId: string) {
+  async getMyRegistrationDocument(userId: string, signal: AbortSignal) {
     const publisher = await this.findPublisherByUserId(userId);
-    return this.signRegistrationDocument(publisher.registrationDocument);
+    return this.readRegistrationDocument(publisher.registrationDocument, signal);
   }
 
   async approvePublisher(
@@ -489,18 +488,29 @@ export class PublisherService implements IPublisherService {
     }
   }
 
-  private async signRegistrationDocument(document?: IRegistrationDocument) {
-    if (!document || !(await this.documentExists(document))) {
+  private async readRegistrationDocument(
+    document: IRegistrationDocument | undefined,
+    signal: AbortSignal,
+  ) {
+    if (
+      !document ||
+      !Number.isSafeInteger(document.sizeBytes) ||
+      document.sizeBytes <= 0 ||
+      document.sizeBytes > MAX_REGISTRATION_DOCUMENT_SIZE ||
+      !['application/pdf', 'image/jpeg', 'image/png'].includes(document.contentType)
+    ) {
+      throw new NotFoundError('Registration document is unavailable');
+    }
+
+    const body = await this._storageService.readPrivateObject(document.key, document, signal);
+    if (!body) {
       throw new NotFoundError('Registration document is unavailable');
     }
 
     return {
       documentId: PublisherMapper.toRegistrationDocument(document).id,
-      url: await this._storageService.generateDownloadUrl(
-        document.key,
-        DOCUMENT_LINK_LIFETIME_SECONDS,
-        `inline; filename="${registrationDocumentFilename(document.contentType)}"`,
-      ),
+      contentType: document.contentType,
+      body,
     };
   }
 

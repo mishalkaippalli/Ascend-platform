@@ -4,7 +4,7 @@ import { HttpStatusCode } from '../constants/http-status-code';
 import type { IGetAdminPublishersQueryDTO, IPublisherProfileDTO } from '../dtos/publisher.dto';
 import { BadRequestError } from '../errors/bad-request.error';
 import { UnauthorizedError } from '../errors/unauthorized.error';
-import { IPublisherService } from '../interfaces/service/publisher/IPublisherService';
+import type { IPublisherService, IRegistrationDocumentContent } from '../interfaces/service/publisher/IPublisherService';
 import { sendSuccessResponse } from '../utils/api-response.util';
 
 export class PublisherController {
@@ -87,30 +87,42 @@ export class PublisherController {
   }
 
   async getRegistrationDocument(req: Request, res: Response): Promise<void> {
-    const document = await this._publisherService.getRegistrationDocument(
-      this.getPublisherId(req),
+    await this.sendRegistrationDocument(res, (signal) =>
+      this._publisherService.getRegistrationDocument(this.getPublisherId(req), signal),
     );
-    this.sendRegistrationDocument(res, document);
   }
 
   async getMyRegistrationDocument(req: Request, res: Response): Promise<void> {
-    const document = await this._publisherService.getMyRegistrationDocument(
-      this.getUserId(req),
+    await this.sendRegistrationDocument(res, (signal) =>
+      this._publisherService.getMyRegistrationDocument(this.getUserId(req), signal),
     );
-    this.sendRegistrationDocument(res, document);
   }
 
-  private sendRegistrationDocument(
+  private async sendRegistrationDocument(
     res: Response,
-    document: { documentId: string; url: string },
-  ): void {
-    res.set('Cache-Control', 'private, no-store');
-    sendSuccessResponse(
-      res,
-      HttpStatusCode.OK,
-      'Registration document link created',
-      document,
-    );
+    load: (signal: AbortSignal) => Promise<IRegistrationDocumentContent>,
+  ): Promise<void> {
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    res.once('close', cancel);
+    try {
+      const document = await load(controller.signal);
+      if (controller.signal.aborted) return;
+
+      res.status(HttpStatusCode.OK).set({
+        'Access-Control-Expose-Headers': 'X-Document-Id',
+        'Cache-Control': 'private, no-store',
+        'Content-Disposition': 'inline',
+        'Content-Length': String(document.body.length),
+        'Content-Type': document.contentType,
+        'X-Content-Type-Options': 'nosniff',
+        'X-Document-Id': document.documentId,
+      }).end(document.body);
+    } catch (error) {
+      if (!controller.signal.aborted) throw error;
+    } finally {
+      res.off('close', cancel);
+    }
   }
 
   async setAccountStatus(req: Request, res: Response): Promise<void> {

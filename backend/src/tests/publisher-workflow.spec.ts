@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { test } from 'node:test';
-import { S3Client } from '@aws-sdk/client-s3';
+import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import type { RequestHandler } from 'express';
 import mongoose from 'mongoose';
 import { Publisher } from '../models/publisher/publisher.model';
@@ -18,32 +18,33 @@ import { MAX_REGISTRATION_DOCUMENT_SIZE } from '../validators/publisher.validato
 
 const testMongoUri = process.env.PUBLISHER_TEST_MONGO_URI;
 
-test('registration document URL is signed for inline viewing for one minute', async () => {
-  const client = new S3Client({
-    region: 'ap-southeast-2',
-    credentials: { accessKeyId: 'test-key', secretAccessKey: 'test-secret' },
-  });
+test('private object retrieval reads matching content directly from S3', async (context) => {
+  const client = new S3Client({ region: 'ap-southeast-2' });
   const bucket = 'ascend-test-bucket';
-  const storage = new S3StorageService(
-    client,
-    bucket,
-    `https://${bucket}.example.com`,
-  );
+  const storage = new S3StorageService(client, bucket, `https://${bucket}.example.com`);
   const key = 'publishers/test/private/registration/test-document';
-  const disposition = 'inline; filename="publisher-registration.pdf"';
-  const url = new URL(await storage.generateDownloadUrl(key, 60, disposition));
-  assert.equal(url.pathname, `/${key}`);
-  assert.equal(url.searchParams.get('X-Amz-Expires'), '60');
-  assert.ok(url.searchParams.get('X-Amz-Signature'));
-  assert.equal(
-    url.searchParams.get('response-content-disposition'),
-    disposition,
-  );
-  assert.equal(
-    url.searchParams.get('response-cache-control'),
-    'private, no-store',
-  );
-  assert.throws(() => storage.getPublicAssetUrl(key));
+  const contentType = 'application/pdf';
+  const body = Buffer.from('%PDF-1.7');
+  const signal = new AbortController().signal;
+  const readBody = context.mock.fn(async () => body);
+  context.mock.method(client, 'send', async (command: unknown) => {
+    assert.ok(command instanceof GetObjectCommand);
+    assert.deepEqual(command.input, { Bucket: bucket, Key: key });
+    return {
+      Body: { transformToByteArray: readBody },
+      ContentType: contentType,
+      ContentLength: body.length,
+    };
+  });
+
+  assert.equal(await storage.readPrivateObject(
+    key, { contentType, sizeBytes: body.length + 1 }, signal,
+  ), null);
+  assert.equal(readBody.mock.callCount(), 0);
+  assert.deepEqual(await storage.readPrivateObject(
+    key, { contentType, sizeBytes: body.length }, signal,
+  ), body);
+  assert.equal(readBody.mock.callCount(), 1);
 });
 
 test(
@@ -88,7 +89,7 @@ test(
     const app = createApp(createAuthRouter(limiters), publisherRouter);
     const objects = new Map<
       string,
-      { contentLength: number; contentType: string }
+      { contentLength: number; contentType: string; body: Buffer }
     >();
     let failUpload = false;
     let failEmail = false;
@@ -98,7 +99,7 @@ test(
       async (key: string, contentType: string, body: Buffer) => {
         assert.match(key, /^publishers\/[^/]+\/private\/registration\/[^/]+$/);
         if (failUpload) throw new Error('Upload unavailable');
-        objects.set(key, { contentLength: body.length, contentType });
+        objects.set(key, { contentLength: body.length, contentType, body });
       },
     );
     context.mock.method(
@@ -108,15 +109,17 @@ test(
     );
     context.mock.method(
       S3StorageService.prototype,
-      'generateDownloadUrl',
-      async (key: string, expiresIn: number, disposition: string) => {
-        assert.equal(expiresIn, 60);
-        assert.match(
-          disposition,
-          /^inline; filename="publisher-registration\.(pdf|jpg|png)"$/,
-        );
-        return `https://storage.example.com/${key}`;
+      'readPrivateObject',
+      async (key: string, expected: { contentType: string; sizeBytes: number }) => {
+        const object = objects.get(key);
+        return object?.contentLength === expected.sizeBytes &&
+          object.contentType === expected.contentType ? object.body : null;
       },
+    );
+    context.mock.method(
+      S3StorageService.prototype,
+      'generateDownloadUrl',
+      async () => { throw new Error('Registration previews must not sign S3 URLs'); },
     );
     context.mock.method(
       S3StorageService.prototype,
@@ -186,6 +189,21 @@ test(
         `${options?.method ?? 'GET'} ${path} ${JSON.stringify(body)}`,
       );
       return { body, data: body.data, headers: response.headers };
+    }
+
+    async function readDocument(path: string, headers: HeadersInit, file: File) {
+      const response = await fetch(base + path, {
+        headers: { ...headers, Origin: 'http://localhost:5173' },
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('cache-control'), 'private, no-store');
+      assert.equal(response.headers.get('content-disposition'), 'inline');
+      assert.equal(response.headers.get('content-type'), file.type);
+      assert.equal(response.headers.get('access-control-expose-headers'), 'X-Document-Id');
+      assert.deepEqual(await response.bytes(), new Uint8Array(await file.arrayBuffer()));
+      const documentId = response.headers.get('x-document-id');
+      assert.ok(documentId);
+      return { documentId };
     }
 
     function json(method: string, body: unknown, token?: string): RequestInit {
@@ -456,13 +474,13 @@ test(
     );
 
     await request(documentPath, 401);
+    await request('/publishers/me/registration-document', 401);
     await request(documentPath, 403, { headers: publisherSession.headers });
-    const { data: firstDocument, headers: documentHeaders } = await request(
-      documentPath,
-      200,
-      { headers: adminHeaders },
+    const firstDocument = await readDocument(documentPath, adminHeaders, pdf);
+    const ownerDocument = await readDocument(
+      '/publishers/me/registration-document', publisherSession.headers, pdf,
     );
-    assert.equal(documentHeaders.get('cache-control'), 'private, no-store');
+    assert.equal(ownerDocument.documentId, firstDocument.documentId);
     await request(
       `${adminPath}/approve`,
       400,
@@ -574,6 +592,12 @@ test(
       headers: publisherSession.headers,
     });
     assert.deepEqual(blockedPublisher.body, blockedAccountResponse);
+    const blockedPublisherDocument = await request(
+      '/publishers/me/registration-document',
+      403,
+      { headers: publisherSession.headers },
+    );
+    assert.deepEqual(blockedPublisherDocument.body, blockedAccountResponse);
     const blockedPublisherRefresh = await request('/auth/refresh', 403, {
       method: 'POST',
       headers: { Cookie: publisherSession.refreshCookie },
@@ -633,10 +657,8 @@ test(
       png.name,
     );
     const orgPath = `/admin/publishers/${organization.publisherId}`;
-    const { data: orgDocument } = await request(
-      `${orgPath}/registration-document`,
-      200,
-      { headers: adminHeaders },
+    const orgDocument = await readDocument(
+      `${orgPath}/registration-document`, adminHeaders, png,
     );
     await request(
       `${orgPath}/approve`,

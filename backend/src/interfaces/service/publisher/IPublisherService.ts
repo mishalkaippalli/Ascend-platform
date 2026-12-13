@@ -11,6 +11,12 @@ import type {
   IPublisherDocumentUpload,
 } from '../../../dtos/publisher.dto';
 
+export interface IRegistrationDocumentContent {
+  documentId: string;
+  contentType: string;
+  body: Buffer;
+}
+
 export interface IPublisherService {
   signup(
     data: IPublisherSignupDTO,
@@ -38,11 +44,15 @@ export interface IPublisherService {
     documentId: string | null,
   ): Promise<IPublisherVerificationStatusDTO>;
 
-  getRegistrationDocument(publisherId: string): Promise<{ documentId: string; url: string }>;
+  getRegistrationDocument(
+    publisherId: string,
+    signal: AbortSignal,
+  ): Promise<IRegistrationDocumentContent>;
 
   getMyRegistrationDocument(
     userId: string,
-  ): Promise<{ documentId: string; url: string }>;
+    signal: AbortSignal,
+  ): Promise<IRegistrationDocumentContent>;
 
   resubmit(
     userId: string,

@@ -1,11 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import axios from 'axios'
 import { RefreshCw, X } from 'lucide-react'
 import type { PublisherRegistrationDocument } from '../../types/publisherVerification'
 
 interface Props {
   registrationDocument: PublisherRegistrationDocument
-  loadDocument: (signal: AbortSignal) => Promise<{ documentId: string; url: string }>
+  loadDocument: (signal: AbortSignal) => Promise<{ documentId: string | undefined; file: Blob }>
   onClose: () => void
   returnFocusTo: HTMLButtonElement
   onPreviewOpened?: (documentId: string) => void
@@ -44,6 +43,7 @@ export default function RegistrationDocumentPreview({
 
   useEffect(() => {
     const controller = new AbortController()
+    let objectUrl: string | undefined
 
     async function fetchDocument() {
       try {
@@ -53,21 +53,27 @@ export default function RegistrationDocumentPreview({
           setPreview({ status: 'error', message: 'The document changed. Refresh this page before opening it again.' })
           return
         }
-        setPreview({ status: 'ready', url: result.url })
-      } catch (error) {
+        if (result.file.type !== registrationDocument.contentType || result.file.size === 0) {
+          throw new Error('Invalid registration document response')
+        }
+
+        objectUrl = URL.createObjectURL(result.file)
+        setPreview({ status: 'ready', url: objectUrl })
+      } catch {
         if (controller.signal.aborted) return
         setPreview({
           status: 'error',
-          message: axios.isAxiosError(error)
-            ? error.response?.data?.message ?? 'Unable to load the registration document.'
-            : 'Unable to load the registration document.',
+          message: 'Unable to load the registration document.',
         })
       }
     }
 
     void fetchDocument()
-    return () => controller.abort()
-  }, [loadDocument, registrationDocument.id, reloadKey])
+    return () => {
+      controller.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [loadDocument, registrationDocument.contentType, registrationDocument.id, reloadKey])
 
   function markPreviewOpened() {
     onPreviewOpened?.(registrationDocument.id)
@@ -124,7 +130,7 @@ export default function RegistrationDocumentPreview({
               />
             ) : (
               <p className="rounded-lg border border-border bg-background px-4 py-3 text-sm text-secondary">
-                This browser can’t preview PDFs inside the page. Use the link below to open the file in this tab.
+                This browser does not support PDF previews. Download the file to review it.
               </p>
             )
           ) : (
@@ -149,9 +155,9 @@ export default function RegistrationDocumentPreview({
             <RefreshCw size={16} aria-hidden="true" />
             {preview.status === 'error' ? 'Try again' : 'Reload preview'}
           </button>
-          {preview.status === 'ready' && isPdf && (
-            <a href={preview.url} rel="noreferrer" onClick={markPreviewOpened} className={buttonClass}>
-              Open PDF in this tab
+          {preview.status === 'ready' && isPdf && !canEmbedPdf && (
+            <a href={preview.url} download={registrationDocument.originalFilename} onClick={markPreviewOpened} className={buttonClass}>
+              Download PDF
             </a>
           )}
         </div>
