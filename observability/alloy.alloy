@@ -1,9 +1,14 @@
 // Read the file that PowerShell writes.
 loki.source.file "ascend" {
   targets = [{
-    __path__     = "/var/log/ascend/http-errors.ndjson",
+    __path__     = "/var/log/ascend/{http-errors,http-errors-????-??-??}.ndjson",
     service_name = "ascend-backend",
   }]
+
+  file_match {
+    enabled = true
+  }
+
   forward_to = [loki.process.http_errors.receiver]
 }
 
