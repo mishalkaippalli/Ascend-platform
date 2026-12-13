@@ -240,7 +240,11 @@ Start the frontend as usual. To verify the setup, submit the login form with a t
 {service_name="ascend-backend", event="http_error"}
 ```
 
-Look for a `POST /api/auth/login` entry with status `401`. Loki retains ingested logs for 30 days. The Git-ignored capture file at `observability/logs/http-errors.ndjson` grows as errors arrive and requires separate cleanup.
+Look for a `POST /api/auth/login` entry with status `401`.
+
+The script writes one Git-ignored `http-errors-YYYY-MM-DD.ndjson` file per UTC day under `observability/logs/`. It keeps 30 days by default and removes expired daily files at startup and on the first HTTP error of a new UTC day. To change local retention, pass `-RetentionDays`, for example `.\observability\start-backend.ps1 -RetentionDays 7`.
+
+Loki manages its own 30-day retention. Alloy also reads the older undated `http-errors.ndjson` file, which requires separate cleanup. If Alloy was already running when its configuration changed, reload it with `docker compose -f observability/compose.yaml restart alloy`.
 
 ### Publisher verification
 
