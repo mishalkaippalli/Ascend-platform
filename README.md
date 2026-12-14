@@ -260,9 +260,31 @@ PUBLISHER_TEST_MONGO_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0' \
   node --import tsx --test src/tests/publisher-workflow.spec.ts
 ```
 
-## Future Direction
+## Implementation Roadmap
 
-Ascend's initial release focuses exclusively on books. The architecture may be extended in the future to support additional content types, such as articles and podcasts, without making them part of the current MVP.
+Ascend already supports user accounts, publisher verification and profiles, publisher book and chapter management, and admin review and publishing. Visitors can browse published books and open public previews. The roadmap continues with the existing `Book` model, INR pricing stored in paise, and the current user, publisher, and admin roles.
+
+| Order | Milestone | Status | Scope |
+| --- | --- | --- | --- |
+| 1 | User profile | Complete | View account details, edit the display name, and upload a profile photo. |
+| 2 | Book discovery | Complete | Browse the public catalog or signed-in Explore, search by title, and filter by active category. |
+| 3 | Wishlist and cart | Next | Users can save books, manage their cart, and resume on any device. Each list has one entry per user and book. Cart prices come from the server, and unavailable or already-owned books are identified. |
+| 4 | Orders, purchase, My Books, and chapter access | Planned | Users can buy books in a payment sandbox, claim free books, see order history and receipts, and open their books after confirmed checkout. The backend grants access once and authorizes private chapter text and short-lived media URLs. Cancelled or failed payments can be retried. |
+| 5 | Admin coupons, commission, and financial controls | Planned | Admins can create, schedule, disable, and inspect coupon codes. Checkout enforces eligibility and redemption limits under concurrent requests. Order lines retain the original prices, allocated discounts, and commission terms. Refunds and disputes reconcile order, access, and publisher earnings records. |
+| 6 | Publisher dashboard, payouts, and admin reports | Planned | Publishers see live published-book counts, unique users with book access, sales, pending and available earnings, and payout history. They can view buyers of their own books and request a withdrawal. Admins can inspect payment, refund, commission, and payout reports by date and publisher, review withdrawal requests, and reconcile transfers. Existing book management remains part of the publisher dashboard. |
+| 7 | Enrollment, reading progress, and reviews | Planned | A purchase or free claim grants enrollment once. Users can resume from their last chapter or media position, mark a chapter complete, and see book-level progress. Enrolled users can post or edit one rating and review per book. Admins can moderate reported reviews. |
+| 8 | Notification inboxes and email | Planned | Users receive order, refund, and access updates. Publishers receive verification, book review, sale, and payout updates. Admins receive review queue, payout, and payment exception updates. Each role has an inbox with unread state and links to the relevant records. |
+| 9 | Book AI chat | Planned | Eligible users can ask questions about a book they can access and receive answers grounded in its current chapter content, with chapter citations. Content changes trigger reindexing, and access revocation also revokes chat access. Track usage and cap costs per user. |
+
+### Dependencies and release decisions
+
+- **Orders and access.** Recalculate prices in checkout, preserve immutable order line snapshots, and confirm payments through verified provider events. Finalize an order, grant access, remove purchased cart lines, and record the event together in a MongoDB transaction. Design duplicate-event handling and payment reconciliation before accepting live payments.
+- **Coupons, earnings, and refunds.** Start with one code per order and decide which books qualify, who funds the discount, and how it affects commission. Record money movements in a ledger so pending, available, reserved, and paid amounts can be reconciled. Decide the commission rate and basis, settlement delay, refund rules, and how refunded or withdrawn titles affect existing users before going live.
+- **Publisher payouts and buyer privacy.** Choose a payment provider and a payout onboarding and verification flow. Start withdrawals with admin approval. Reserve the amount before initiating a transfer and reconcile the final provider outcome. Limit buyer information to the publisher's own sales and define the fields publishers need before exposing personal details.
+- **Notifications.** Record durable events alongside payment, payout, and publishing changes as each workflow ships. Use those events for the later inbox and retry email delivery independently of the underlying transaction.
+- **Release checks.** Exercise the complete buyer-to-publisher flow using sandbox transactions, including duplicate events, payment failure, refunds, coupon limits, and payout failure. Use a MongoDB replica set for transaction tests. Before live launch, agree on receipt and tax requirements, privacy and retention, and the support process for payment and access issues.
+
+Bookmarks, highlights, notes, and book discussions remain follow-up features from the original roadmap. Changes to the sign-in email need a separate verification flow.
 
 ## License
 
