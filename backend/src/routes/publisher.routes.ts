@@ -6,7 +6,7 @@ import {
   publisherSignupSchema,
 } from '../validators/publisher.validator';
 import { uploadPublisherDocument } from '../middlewares/publisher-document.middleware';
-import { uploadPublisherPhoto } from '../middlewares/publisher-photo.middleware';
+import { uploadProfilePhoto } from '../middlewares/profile-photo.middleware';
 import {
   authenticateMiddleware,
   authorizationMiddleware,
@@ -54,7 +54,7 @@ export function createPublisherRouter(signupLimiter: RequestHandler) {
     ROUTES.PUBLISHERS.MY_PHOTO,
     authenticateMiddleware.execute.bind(authenticateMiddleware),
     authorizationMiddleware.execute(UserRole.PUBLISHER),
-    uploadPublisherPhoto,
+    uploadProfilePhoto,
     publisherController.uploadProfilePhoto.bind(publisherController),
   );
 

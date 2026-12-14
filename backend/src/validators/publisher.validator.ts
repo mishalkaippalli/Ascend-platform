@@ -79,7 +79,9 @@ const DOCUMENT_FORMATS = new Map([
   ],
 ]);
 
-function detectUploadContentType(file: IPublisherDocumentUpload) {
+function detectUploadContentType(
+  file: Pick<IPublisherDocumentUpload, 'buffer' | 'mimetype'>,
+) {
   return [...DOCUMENT_FORMATS].find(
     ([contentType, signature]) =>
       (file.mimetype === contentType ||
@@ -110,7 +112,9 @@ export function validateRegistrationDocument(file: IPublisherDocumentUpload) {
   };
 }
 
-export function validatePublisherPhoto(file: IPublisherDocumentUpload) {
+export function validateProfilePhoto(
+  file: Pick<IPublisherDocumentUpload, 'buffer' | 'mimetype'>,
+) {
   if (file.buffer.length > MAX_PROFILE_PHOTO_SIZE) {
     throw new BadRequestError('Profile photo must be 5 MB or smaller');
   }

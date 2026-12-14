@@ -32,6 +32,7 @@ export const ROUTES = {
   USERS: {
     BASE: '/api/users',
     ME: '/me',
+    MY_PHOTO: '/me/photo',
   },
   PUBLISHERS: {
     BASE: '/api/publishers',

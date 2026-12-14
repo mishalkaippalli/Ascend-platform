@@ -11,6 +11,7 @@ import PublisherSignupPage from '../pages/publisher/PublisherSignupPage'
 import ProtectedRoute from '../routes/ProtectedRoute'
 import UserLayout from '../layouts/UserLayout'
 import ExplorePage from '../pages/user/ExplorePage'
+import UserProfilePage from '../pages/user/UserProfilePage'
 import PublisherLayout from '../layouts/PublisherLayout'
 import PublisherDashboardPage from '../pages/publisher/PublisherDashboardPage'
 import AdminLayout from '../layouts/AdminLayout'
@@ -76,6 +77,10 @@ const router = createBrowserRouter([
           {
             path: '/explore',
             element: <ExplorePage />,
+          },
+          {
+            path: '/profile',
+            element: <UserProfilePage />,
           },
         ],
       },

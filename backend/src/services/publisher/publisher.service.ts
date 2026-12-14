@@ -38,7 +38,7 @@ import {
 import { StorageCleanupReason } from '../../types/storage.types';
 import {
   MAX_REGISTRATION_DOCUMENT_SIZE,
-  validatePublisherPhoto,
+  validateProfilePhoto,
   validateRegistrationDocument,
 } from '../../validators/publisher.validator';
 
@@ -315,7 +315,7 @@ export class PublisherService implements IPublisherService {
   }
 
   async uploadProfilePhoto(userId: string, file: IPublisherDocumentUpload) {
-    const contentType = validatePublisherPhoto(file);
+    const contentType = validateProfilePhoto(file);
     const { publisher, user } = await this.getProfilePhotoOwner(userId);
     const publicId = randomUUID();
     const storageKey = `${this.profilePhotoPrefix(publisher._id)}${publicId}`;
@@ -415,8 +415,9 @@ export class PublisherService implements IPublisherService {
     taskId?: Types.ObjectId,
   ) {
     await mongoose.connection.transaction(async (session) => {
-      const updatedUser = await this._userRepository.updatePublisherPhoto(
+      const updatedUser = await this._userRepository.updateProfilePhoto(
         userId,
+        UserRole.PUBLISHER,
         previousPhoto?.publicId,
         newPhoto,
         session,
@@ -477,7 +478,7 @@ export class PublisherService implements IPublisherService {
     fileLabel = 'document',
   ) {
     if (
-      !(await this._cleanupRepository.cancelStagedPublisherUpload(
+      !(await this._cleanupRepository.cancelStagedUpload(
         taskId,
         session,
       ))

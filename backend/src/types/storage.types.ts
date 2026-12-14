@@ -13,4 +13,6 @@ export enum StorageCleanupReason {
   PUBLISHER_DOCUMENT_REPLACED = 'publisher_document_replaced',
   PUBLISHER_PHOTO_ABANDONED = 'publisher_photo_abandoned',
   PUBLISHER_PHOTO_REMOVED = 'publisher_photo_removed',
+  USER_PHOTO_ABANDONED = 'user_photo_abandoned',
+  USER_PHOTO_REPLACED = 'user_photo_replaced',
 }

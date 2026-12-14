@@ -1,3 +1,16 @@
+export interface IUserPhotoDTO {
+  photoUrl: string | null;
+}
+
+export interface IUserPhotoUploadDTO {
+  buffer: Buffer;
+  mimetype: string;
+}
+
+export interface IUpdateUserProfileDTO {
+  name: string;
+}
+
 export interface IGetAdminUsersQueryDTO {
   page: number;
   limit: number;

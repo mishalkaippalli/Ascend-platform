@@ -70,6 +70,16 @@ export class UserRepository
     return { users, total };
   }
 
+  async updateActiveUserName(userId: Types.ObjectId, name: string) {
+    return this._model
+      .findOneAndUpdate(
+        { _id: userId, role: UserRole.USER, isActive: true },
+        { $set: { name } },
+        { returnDocument: 'after', runValidators: true },
+      )
+      .exec();
+  }
+
   async updateEmailVerification(
     userId: Types.ObjectId,
     emailVerified: boolean,
@@ -99,8 +109,9 @@ export class UserRepository
       .exec();
   }
 
-  async updatePublisherPhoto(
+  async updateProfilePhoto(
     userId: Types.ObjectId,
+    role: UserRole.USER | UserRole.PUBLISHER,
     expectedPhotoId: string | undefined,
     photo: IUser['profilepic'],
     session: ClientSession,
@@ -109,7 +120,7 @@ export class UserRepository
       .findOneAndUpdate(
         {
           _id: userId,
-          role: UserRole.PUBLISHER,
+          role,
           isActive: true,
           'profilepic.publicId': expectedPhotoId ?? { $exists: false },
         },
