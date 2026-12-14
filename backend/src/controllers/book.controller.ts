@@ -167,9 +167,8 @@ export class BookController {
   }
 
   async getPublishedBooks(_req: Request, res: Response): Promise<void> {
-    const { page, limit } = res.locals
-      .validatedQuery as IGetPublishedBooksQueryDTO;
-    const result = await this._bookService.getPublishedBooks(page, limit);
+    const query = res.locals.validatedQuery as IGetPublishedBooksQueryDTO;
+    const result = await this._bookService.getPublishedBooks(query);
 
     sendSuccessResponse(
       res,

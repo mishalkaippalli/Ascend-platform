@@ -70,12 +70,12 @@ function HomePage() {
           </Link>
 
           <div className="hidden items-center gap-8 md:flex">
-            <a
-              href="#experience"
+            <Link
+              to="/books"
               className="text-sm text-secondary transition hover:text-primary"
             >
               Explore
-            </a>
+            </Link>
             <a
               href="#publishers"
               className="text-sm text-secondary transition hover:text-primary"
@@ -119,13 +119,13 @@ function HomePage() {
         {/* Keep the mobile navigation usable on smaller screens. */}
         {isMenuOpen && (
           <div className="space-y-1 border-t border-border px-6 py-4 md:hidden">
-            <a
-              href="#experience"
+            <Link
+              to="/books"
               onClick={() => setIsMenuOpen(false)}
               className="block rounded-lg px-3 py-3 text-sm hover:bg-surface"
             >
               Explore
-            </a>
+            </Link>
             <a
               href="#publishers"
               onClick={() => setIsMenuOpen(false)}
@@ -305,12 +305,17 @@ function HomePage() {
         className="border-t border-border"
       >
         <div className="mx-auto max-w-7xl px-6 py-12 sm:py-16 lg:px-10">
-          <h2
-            id="latest-books-heading"
-            className="font-serif text-3xl sm:text-4xl"
-          >
-            Latest books
-          </h2>
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <h2 id="latest-books-heading" className="font-serif text-3xl sm:text-4xl">
+              Latest books
+            </h2>
+            <Link
+              to="/books"
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-background transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            >
+              Browse all books <ArrowRight aria-hidden="true" size={16} />
+            </Link>
+          </div>
 
           {latestBooks.status === 'loading' && (
             <p role="status" className="mt-5 text-sm text-secondary">

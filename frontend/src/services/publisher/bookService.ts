@@ -1,9 +1,5 @@
 import api from '../api/axios'
 import type {
-  PublicCategory,
-  GetCategoriesResponse,
-} from '../../types/category'
-import type {
   CreateBookDTO,
   CreateBookResponse,
   DeleteBookResponse,
@@ -19,12 +15,7 @@ import type {
 } from '../../types/publisherBook'
 
 
-// Fetch active categories for the category selector.
-export async function getBookCategories(): Promise<PublicCategory[]> {
-  const response = await api.get<GetCategoriesResponse>('/categories')
-
-  return response.data.data
-}
+export { getCategories as getBookCategories } from '../categoryService'
 
 // Retrieve books belonging to the authenticated publisher.
 export async function getPublisherBooks(

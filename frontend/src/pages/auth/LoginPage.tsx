@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff } from 'lucide-react'
 import { isAxiosError } from 'axios'
 
@@ -10,6 +10,15 @@ import { login } from '../../services/auth/authService'
 
 function LoginPage() {
   const navigate = useNavigate()
+  const { state } = useLocation()
+  const catalogReturn = state?.fromCatalog === true
+  const catalogSearch = typeof state?.catalogSearch === 'string' && state.catalogSearch.startsWith('?')
+    ? state.catalogSearch : ''
+  const signInMessage = state?.action === 'wishlist'
+    ? 'Sign in to use your wishlist.'
+    : state?.action === 'cart'
+      ? 'Sign in to use your cart.'
+      : 'Continue your journey with Ascend.'
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -59,7 +68,8 @@ function LoginPage() {
 
       // Send each authenticated user to the area allowed for their role.
       if (response.user.role === 'user') {
-        navigate('/explore')
+        if (catalogReturn) navigate({ pathname: '/books', search: catalogSearch }, { replace: true })
+        else navigate('/explore')
       } else if (response.user.role === 'publisher') {
         navigate('/publisher/dashboard')
       } else if (response.user.role === 'admin') {
@@ -99,7 +109,7 @@ function LoginPage() {
           </h1>
 
           <p className="mt-3 text-base text-secondary">
-            Continue your journey with Ascend.
+            {signInMessage}
           </p>
         </div>
 

@@ -5,18 +5,12 @@ import type {
   CreateCategoryDTO,
   CreateCategoryResponse,
   GetAdminCategoriesResponse,
-  GetCategoriesResponse,
-  PublicCategory,
   UpdateCategoryDTO,
   UpdateCategoryResponse,
   UpdateCategoryStatusDTO,
 } from '../../types/category'
 
-// Public endpoint: returns active categories only.
-export async function getCategories(): Promise<PublicCategory[]> {
-  const response = await api.get<GetCategoriesResponse>('/categories')
-  return response.data.data
-}
+export { getCategories } from '../categoryService'
 
 // Existing feature: create a category.
 export async function createCategory(

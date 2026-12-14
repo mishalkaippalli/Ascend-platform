@@ -6,12 +6,12 @@ import { PublishedBookPrice } from './PublishedBookPrice'
 
 export function PublishedBookCard({ book }: { book: PublishedBook }) {
   const titleId = useId()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
 
   return (
     <Link
       to={`/books/${encodeURIComponent(book.slug)}`}
-      state={{ fromHome: pathname === '/' }}
+      state={{ fromHome: pathname === '/', catalogPath: pathname, catalogSearch: search }}
       aria-labelledby={titleId}
       className="group flex h-full flex-col overflow-hidden rounded-xl border border-muted/40 bg-background transition hover:border-accent hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >

@@ -59,6 +59,7 @@ import type {
 } from '../../dtos/book-asset.dto.js';
 
 import type {
+  IGetPublishedBooksQueryDTO,
   IGetPublishedBooksResultDTO,
   IPublishedBookDetailsDTO,
 } from '../../dtos/public-book.dto';
@@ -1104,14 +1105,33 @@ export class BookService implements IBookService {
     };
   }
 
-  async getPublishedBooks(
-    page: number,
-    limit: number,
-  ): Promise<IGetPublishedBooksResultDTO> {
-    const { books, total } = await this._bookRepository.findPublishedBooks(
+  async getPublishedBooks({
+    page,
+    limit,
+    categoryId,
+    search,
+  }: IGetPublishedBooksQueryDTO): Promise<IGetPublishedBooksResultDTO> {
+    const categoryObjectId = categoryId
+      ? new Types.ObjectId(categoryId)
+      : undefined;
+    if (categoryObjectId) {
+      const [category] = await this._categoryRepository.findActiveByIds([
+        categoryObjectId,
+      ]);
+      if (!category) {
+        return {
+          books: [],
+          pagination: { page, limit, total: 0, totalPages: 0 },
+        };
+      }
+    }
+
+    const { books, total } = await this._bookRepository.findPublishedBooks({
       page,
       limit,
-    );
+      ...(categoryObjectId && { categoryId: categoryObjectId }),
+      ...(search && { search }),
+    });
 
     const cards = await Promise.all(
       books.map(async (book) => {

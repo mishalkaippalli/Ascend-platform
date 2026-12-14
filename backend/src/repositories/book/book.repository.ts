@@ -3,6 +3,7 @@ import { Types } from 'mongoose';
 import type {
   IBookRepository,
   IFindPublisherBooksOptions,
+  IFindPublishedBooksOptions,
   IPaginatedBooksResult,
   IPublishedBookDetailsRecord,
   IPublishedBookListRow,
@@ -259,13 +260,24 @@ export class BookRepository
     };
   }
 
-  async findPublishedBooks(
-    page: number,
-    limit: number,
-  ): Promise<{ books: IPublishedBookListRow[]; total: number }> {
+  async findPublishedBooks({
+    page,
+    limit,
+    categoryId,
+    search,
+  }: IFindPublishedBooksOptions): Promise<{ books: IPublishedBookListRow[]; total: number }> {
     const skip = Math.min((page - 1) * limit, Number.MAX_SAFE_INTEGER);
+    const title = search
+      ? new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+      : undefined;
     const pipeline: PipelineStage[] = [
-      { $match: { status: BookStatus.PUBLISHED } },
+      {
+        $match: {
+          status: BookStatus.PUBLISHED,
+          ...(categoryId && { categoryIds: categoryId }),
+          ...(title && { title }),
+        },
+      },
       { $sort: { publishedAt: -1, _id: -1 } },
       // Count all matches, but look up names only for the requested page.
       {

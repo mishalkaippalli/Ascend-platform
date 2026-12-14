@@ -26,6 +26,7 @@ import type {
 } from '../../../dtos/book-asset.dto';
 
 import type {
+  IGetPublishedBooksQueryDTO,
   IGetPublishedBooksResultDTO,
   IPublishedBookDetailsDTO,
 } from '../../../dtos/public-book.dto';
@@ -82,8 +83,7 @@ export interface IBookService {
   getAdminBookDetails(bookId: string): Promise<IAdminBookDetailsDTO>;
 
   getPublishedBooks(
-    page: number,
-    limit: number,
+    query: IGetPublishedBooksQueryDTO,
   ): Promise<IGetPublishedBooksResultDTO>;
 
   getPublishedBookDetails(slug: string): Promise<IPublishedBookDetailsDTO>;
