@@ -49,6 +49,11 @@ export interface IUserRepository extends IBaseRepository<
     query: IGetAdminUsersQueryDTO,
   ): Promise<{ users: UserListRow[]; total: number }>;
 
+  updateActiveUserName(
+    userId: Types.ObjectId,
+    name: string,
+  ): Promise<UserDocument | null>;
+
   updateEmailVerification(
     userId: Types.ObjectId,
     emailVerified: boolean,
@@ -59,8 +64,9 @@ export interface IUserRepository extends IBaseRepository<
     password: string,
   ): Promise<UserDocument | null>;
 
-  updatePublisherPhoto(
+  updateProfilePhoto(
     userId: Types.ObjectId,
+    role: UserRole.USER | UserRole.PUBLISHER,
     expectedPhotoId: string | undefined,
     photo: IUser['profilepic'],
     session: ClientSession,

@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import { signupSchema } from './auth.validator';
+
+export const updateUserProfileSchema = signupSchema
+  .pick({ name: true })
+  .strict();
 
 export const adminUsersQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),

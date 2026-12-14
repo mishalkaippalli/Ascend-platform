@@ -48,13 +48,17 @@ export class StorageCleanupTaskRepository
     });
   }
 
-  async cancelStagedPublisherUpload(taskId: Types.ObjectId, session: ClientSession): Promise<boolean> {
+  async cancelStagedUpload(
+    taskId: Types.ObjectId,
+    session: ClientSession,
+  ): Promise<boolean> {
     const result = await StorageCleanupTask.deleteOne({
       _id: taskId,
       reason: {
         $in: [
           StorageCleanupReason.PUBLISHER_DOCUMENT_ABANDONED,
           StorageCleanupReason.PUBLISHER_PHOTO_ABANDONED,
+          StorageCleanupReason.USER_PHOTO_ABANDONED,
         ],
       },
       status: StorageCleanupStatus.PENDING,

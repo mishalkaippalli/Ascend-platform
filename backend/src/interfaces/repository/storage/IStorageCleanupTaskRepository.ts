@@ -15,6 +15,10 @@ export type ICreateStorageCleanupTask = Pick<IStorageCleanupTask, 'key'> & (
       reason: StorageCleanupReason;
     }
   | {
+      userId: Types.ObjectId;
+      reason: StorageCleanupReason.USER_PHOTO_REPLACED;
+    }
+  | {
       publisherId: Types.ObjectId;
       reason:
         | StorageCleanupReason.PUBLISHER_DOCUMENT_REPLACED
@@ -45,7 +49,10 @@ export interface IStorageCleanupTaskRepository
     session: ClientSession,
   ): Promise<StorageCleanupTaskDocument[]>;
 
-  cancelStagedPublisherUpload(taskId: Types.ObjectId, session: ClientSession): Promise<boolean>;
+  cancelStagedUpload(
+    taskId: Types.ObjectId,
+    session: ClientSession,
+  ): Promise<boolean>;
 
   claimReadyTasks(
     limit: number,

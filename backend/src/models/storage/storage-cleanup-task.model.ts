@@ -9,6 +9,7 @@ import {
 export interface IStorageCleanupTask {
   bookId?: Types.ObjectId;
   publisherId?: Types.ObjectId;
+  userId?: Types.ObjectId;
   chapterNumber?: number;
 
   key: string;
@@ -35,7 +36,7 @@ const storageCleanupTaskSchema = new Schema<IStorageCleanupTask>(
       type: Schema.Types.ObjectId,
       ref: 'Book',
       required: function (this: IStorageCleanupTask) {
-        return !this.publisherId;
+        return !this.publisherId && !this.userId;
       },
     },
 
@@ -43,8 +44,13 @@ const storageCleanupTaskSchema = new Schema<IStorageCleanupTask>(
       type: Schema.Types.ObjectId,
       ref: 'Publisher',
       required: function (this: IStorageCleanupTask) {
-        return !this.bookId;
+        return !this.bookId && !this.userId;
       },
+    },
+
+    userId: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
     },
 
     chapterNumber: {

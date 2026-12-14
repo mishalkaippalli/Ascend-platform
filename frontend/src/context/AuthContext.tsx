@@ -2,27 +2,20 @@ import { createContext, useState, useEffect } from 'react'
 import { ACCOUNT_BLOCKED_EVENT } from '../services/api/axios'
 import { setAccessToken } from '../services/api/tokenHolder'
 import { refreshAccessToken, logout as logoutRequest } from '../services/auth/authService'
-import { getCurrentUser } from '../services/user/userService'
-
-interface AuthUser {
-  id: string
-  name: string
-  email: string
-  role: string
-  emailVerified: boolean
-}
+import { getCurrentUser, type CurrentUser } from '../services/user/userService'
 
 interface AuthContextValue {
-  user: AuthUser | null
+  user: CurrentUser | null
   accessToken: string | null
   isAuthenticated: boolean
   isLoading: boolean
   isAccountBlocked: boolean
 
   setCredentials: (
-    user: AuthUser,
+    user: CurrentUser,
     accessToken: string,
   ) => void
+  updateCurrentUser: (user: CurrentUser) => void
 
   logout: () => Promise<void>
 }
@@ -31,7 +24,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 function AuthProvider({ children }: { children: React.ReactNode }) {
 
-  const [user, setUser] = useState<AuthUser | null>(null)                                // Stores the currently authenticated user.
+  const [user, setUser] = useState<CurrentUser | null>(null)
 
   const [accessToken, setAccessTokenState] = useState<string | null>(null)                    // Stores the current access token in memory.
   
@@ -42,7 +35,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
 
   
   const setCredentials = (                                                                 // Stores the user and access token after successful login.
-    user: AuthUser,
+    user: CurrentUser,
     accessToken: string,
   ) => {
     setUser(user)
@@ -61,6 +54,10 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
       setAccessTokenState(null)
       setAccessToken(null)
     }
+  }
+
+  function updateCurrentUser(profile: CurrentUser) {
+    setUser((current) => current?.id === profile.id ? profile : current)
   }
 
   useEffect(() => {
@@ -114,6 +111,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         isAccountBlocked,
         setCredentials,
+        updateCurrentUser,
         logout
       }}
     >

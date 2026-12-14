@@ -12,9 +12,12 @@ const parsePhoto = multer({
   },
 }).single('photo');
 
-export const uploadPublisherPhoto: RequestHandler = (req, res, next) => {
+export const uploadProfilePhoto: RequestHandler = (req, res, next) => {
   parsePhoto(req, res, (error: unknown) => {
-    if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+    if (
+      error instanceof multer.MulterError &&
+      error.code === 'LIMIT_FILE_SIZE'
+    ) {
       return next(new BadRequestError('Profile photo must be 5 MB or smaller'));
     }
     if (error) {

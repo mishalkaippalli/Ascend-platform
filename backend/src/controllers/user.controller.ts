@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 
 import type {
   IGetAdminUsersQueryDTO,
+  IUpdateUserProfileDTO,
   IUpdateUserAccountStatusDTO,
 } from '../dtos/user.dto';
 import { BadRequestError } from '../errors/bad-request.error';
@@ -12,9 +13,7 @@ import { sendSuccessResponse } from '../utils/api-response.util';
 import { HttpStatusCode } from '../constants/http-status-code';
 
 export class UserController {
-  constructor(
-    private readonly _userService: IUserService,
-  ) {}
+  constructor(private readonly _userService: IUserService) {}
 
   async getAdminUsers(_req: Request, res: Response): Promise<void> {
     const query = res.locals.validatedQuery as IGetAdminUsersQueryDTO;
@@ -59,10 +58,7 @@ export class UserController {
     );
   }
 
-  async getCurrentUser(
-    req: Request,
-    res: Response,
-  ): Promise<void> {
+  async getCurrentUser(req: Request, res: Response): Promise<void> {
     if (!req.user) {
       throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
     }
@@ -75,6 +71,53 @@ export class UserController {
       'User details retrieved successfully',
       user,
     );
+  }
+
+  async updateUserProfile(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
+    }
+
+    const input: IUpdateUserProfileDTO = req.body;
+    const user = await this._userService.updateUserProfile(req.user.id, input);
+
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Profile updated successfully',
+      user,
+    );
+  }
+
+  async getUserPhoto(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
+    }
+
+    const photo = await this._userService.getUserPhoto(req.user.id);
+    res.set('Cache-Control', 'private, no-store');
+    sendSuccessResponse(
+      res,
+      HttpStatusCode.OK,
+      'Profile photo retrieved',
+      photo,
+    );
+  }
+
+  async uploadUserPhoto(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
+    }
+    if (!req.file) {
+      throw new BadRequestError('A profile photo is required');
+    }
+
+    const photo = await this._userService.uploadUserPhoto(
+      req.user.id,
+      req.file,
+    );
+    res.set('Cache-Control', 'private, no-store');
+    sendSuccessResponse(res, HttpStatusCode.OK, 'Profile photo updated', photo);
   }
 
   private getUserIdParam(req: Request): string {

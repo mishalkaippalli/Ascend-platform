@@ -137,7 +137,11 @@ const storageService: IStorageService = new S3StorageService(
 // Application services
 // --------------------------------------------------
 
-const userService = new UserService(userRepository);
+const userService = new UserService(
+  userRepository,
+  storageService,
+  storageCleanupTaskRepository,
+);
 
 const authService = new AuthService(
   userRepository,
