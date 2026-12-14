@@ -1,6 +1,8 @@
 export interface IGetPublishedBooksQueryDTO {
   page: number;
   limit: number;
+  categoryId?: string;
+  search?: string;
 }
 
 // Fields shared by the public homepage and Explore book cards.

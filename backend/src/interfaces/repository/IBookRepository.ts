@@ -23,6 +23,13 @@ export interface IPaginatedBooksResult {
   total: number;
 }
 
+export interface IFindPublishedBooksOptions {
+  page: number;
+  limit: number;
+  categoryId?: Types.ObjectId;
+  search?: string;
+}
+
 export interface IPublishedBookListRow {
   id: string;
   publisherId: string;
@@ -89,8 +96,7 @@ export interface IBookRepository extends IBaseRepository<
   ): Promise<{ books: IGetAdminBooksResultDTO['books']; total: number }>;
 
   findPublishedBooks(
-    page: number,
-    limit: number,
+    options: IFindPublishedBooksOptions,
   ): Promise<{ books: IPublishedBookListRow[]; total: number }>;
 
   applyReviewDecision(

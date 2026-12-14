@@ -23,8 +23,14 @@ function PublicBookDetailsPage() {
   const { state } = useLocation()
   const { user } = useAuth()
   const { theme, setTheme } = useTheme()
-  const returnToExplore = user?.role === 'user' && state?.fromHome !== true
-  const browsePath = returnToExplore ? '/explore' : '/'
+  const fromPublicCatalog = state?.catalogPath === '/books'
+  const fromExplore = user?.role === 'user' && state?.fromHome !== true && !fromPublicCatalog
+  const browsePath = fromPublicCatalog ? '/books' : fromExplore ? '/explore' : '/'
+  const catalogSearch = typeof state?.catalogSearch === 'string' && state.catalogSearch.startsWith('?')
+    ? state.catalogSearch
+    : ''
+  const browseTo = { pathname: browsePath, search: browsePath === '/' ? '' : catalogSearch }
+  const browseLabel = fromPublicCatalog ? 'Back to books' : fromExplore ? 'Back to Explore' : 'Back to home'
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -43,7 +49,7 @@ function PublicBookDetailsPage() {
     <div className="min-h-screen bg-background text-primary">
       <header className="border-b border-border bg-background">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
-          <Link to={browsePath} className="flex items-center gap-2.5">
+          <Link to={browseTo} className="flex items-center gap-2.5">
             <span className="grid size-10 place-items-center rounded-xl bg-primary text-background">
               <BookOpen aria-hidden="true" size={22} />
             </span>
@@ -64,11 +70,11 @@ function PublicBookDetailsPage() {
 
       <main className="mx-auto max-w-6xl px-5 pb-16 pt-6 sm:px-8 sm:pt-8">
         <Link
-          to={browsePath}
+          to={browseTo}
           className="inline-flex items-center gap-2 rounded text-sm font-medium text-secondary transition hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <ArrowLeft aria-hidden="true" size={16} />
-          {returnToExplore ? 'Back to Explore' : 'Back to home'}
+          {browseLabel}
         </Link>
 
         {/* Remount when the slug changes so the previous book cannot linger. */}

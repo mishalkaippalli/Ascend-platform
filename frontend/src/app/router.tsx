@@ -1,4 +1,5 @@
 import { createBrowserRouter } from 'react-router-dom'
+import UserHeader from '../components/user/UserHeader'
 import HomePage from '../pages/HomePage'
 import PublicBookDetailsPage from '../pages/PublicBookDetailsPage'
 import SignupPage from '../pages/auth/SignupPage'
@@ -33,6 +34,17 @@ const router = createBrowserRouter([
   {
     path: '/',
     element: <HomePage />,
+  },
+  {
+    path: '/books',
+    element: (
+      <div className="min-h-screen bg-background text-primary">
+        <UserHeader catalogPath="/books" />
+        <main>
+          <ExplorePage />
+        </main>
+      </div>
+    ),
   },
   {
     path: '/books/:slug',

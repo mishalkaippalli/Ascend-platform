@@ -3,7 +3,7 @@ import type { ApiResponse } from '../types/publisherVerification'
 import type { PublishedBookDetails, PublishedBooksResult } from '../types/publicBook'
 
 export async function getPublishedBooks(
-  params: { page?: number; limit?: number } = {},
+  params: { page?: number; limit?: number; categoryId?: string; search?: string } = {},
   signal?: AbortSignal,
 ): Promise<PublishedBooksResult> {
   const response = await api.get<ApiResponse<PublishedBooksResult>>('/books', {
