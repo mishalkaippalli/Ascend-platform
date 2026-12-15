@@ -28,6 +28,7 @@ export interface IFindPublishedBooksOptions {
   limit: number;
   categoryId?: Types.ObjectId;
   search?: string;
+  bookIds?: readonly Types.ObjectId[];
 }
 
 export interface IPublishedBookListRow {

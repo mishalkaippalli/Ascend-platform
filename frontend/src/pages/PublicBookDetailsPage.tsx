@@ -7,8 +7,11 @@ import { PublishedBookCover } from '../components/books/PublishedBookCover'
 import { PublishedBookPreviews } from '../components/books/PublishedBookPreviews'
 import { PublishedBookPrice } from '../components/books/PublishedBookPrice'
 import { PublishedBookReadingSample } from '../components/books/PublishedBookReadingSample'
+import { WishlistButton } from '../components/books/WishlistButton'
+import { GuestAccountDialog } from '../components/user/GuestAccountDialog'
 import useAuth from '../hooks/useAuth'
 import { useTheme } from '../hooks/useTheme'
+import { useWishlistStatus } from '../hooks/useWishlistStatus'
 import { getPublishedBookDetails } from '../services/bookCatalogService'
 import type { PublishedBookDetails } from '../types/publicBook'
 
@@ -25,12 +28,18 @@ function PublicBookDetailsPage() {
   const { theme, setTheme } = useTheme()
   const fromPublicCatalog = state?.catalogPath === '/books'
   const fromExplore = user?.role === 'user' && state?.fromHome !== true && !fromPublicCatalog
-  const browsePath = fromPublicCatalog ? '/books' : fromExplore ? '/explore' : '/'
+  const fromWishlist = user?.role === 'user' && state?.catalogPath === '/wishlist'
+  const browse = fromWishlist
+    ? { pathname: '/wishlist', label: 'Back to wishlist' }
+    : fromPublicCatalog
+      ? { pathname: '/books', label: 'Back to books' }
+      : fromExplore
+        ? { pathname: '/explore', label: 'Back to Explore' }
+        : { pathname: '/', label: 'Back to home' }
   const catalogSearch = typeof state?.catalogSearch === 'string' && state.catalogSearch.startsWith('?')
     ? state.catalogSearch
     : ''
-  const browseTo = { pathname: browsePath, search: browsePath === '/' ? '' : catalogSearch }
-  const browseLabel = fromPublicCatalog ? 'Back to books' : fromExplore ? 'Back to Explore' : 'Back to home'
+  const browseTo = { pathname: browse.pathname, search: browse.pathname === '/' ? '' : catalogSearch }
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -74,17 +83,21 @@ function PublicBookDetailsPage() {
           className="inline-flex items-center gap-2 rounded text-sm font-medium text-secondary transition hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <ArrowLeft aria-hidden="true" size={16} />
-          {browseLabel}
+          {browse.label}
         </Link>
 
         {/* Remount when the slug changes so the previous book cannot linger. */}
-        <BookDetailsContent key={slug} slug={slug} />
+        <BookDetailsContent
+          key={slug}
+          slug={slug}
+          catalogSearch={fromPublicCatalog ? catalogSearch : undefined}
+        />
       </main>
     </div>
   )
 }
 
-function BookDetailsContent({ slug }: { slug: string }) {
+function BookDetailsContent({ slug, catalogSearch }: { slug: string; catalogSearch?: string }) {
   const [state, setState] = useState<BookDetailsState>(
     slug ? { status: 'loading' } : { status: 'not-found' },
   )
@@ -184,6 +197,7 @@ function BookDetailsContent({ slug }: { slug: string }) {
         <BookOverview
           book={book}
           readSampleAction={hasMedia ? null : readSampleAction}
+          catalogSearch={catalogSearch}
         />
         <PublishedBookPreviews
           promotionalVideo={book.promotionalVideo}
@@ -203,11 +217,25 @@ function BookDetailsContent({ slug }: { slug: string }) {
 function BookOverview({
   book,
   readSampleAction,
+  catalogSearch,
 }: {
   book: PublishedBookDetails
   readSampleAction: ReactNode
+  catalogSearch?: string
 }) {
   const [descriptionExpanded, setDescriptionExpanded] = useState(false)
+  const { user, isLoading: isAuthLoading } = useAuth()
+  const guestDialog = useRef<HTMLDialogElement>(null)
+  const isGuest = !isAuthLoading && user === null
+  const showWishlist = isGuest || user?.role === 'user'
+  const {
+    getBookAction,
+    toggleBook,
+    isLoading: isWishlistLoading,
+    error: wishlistError,
+  } = useWishlistStatus([book.id])
+  const action = getBookAction(book.id)
+  const wishlistMessage = wishlistError ?? (action.status === 'error' ? 'Could not update your wishlist. Try again.' : null)
   const hasLongDescription =
     book.description.length > 360 || book.description.split('\n').length > 4
 
@@ -280,7 +308,23 @@ function BookOverview({
             className="flex flex-wrap items-baseline gap-x-3 text-2xl font-semibold"
           />
           {readSampleAction}
+          {showWishlist && (
+            <WishlistButton
+              bookTitle={book.title}
+              saved={action.saved}
+              pending={isWishlistLoading || Boolean(wishlistError) || action.status === 'pending'}
+              variant="labeled"
+              opensAccountDialog={isGuest}
+              onClick={() => {
+                if (isGuest) guestDialog.current?.showModal()
+                else void toggleBook(book.id)
+              }}
+            />
+          )}
         </div>
+        {wishlistMessage && (
+          <p role="alert" className="mt-3 text-sm text-error">{wishlistMessage}</p>
+        )}
       </div>
 
       <div className="col-span-full min-w-0 border-t border-border pt-4">
@@ -305,6 +349,13 @@ function BookOverview({
           </button>
         )}
       </div>
+      {isGuest && (
+        <GuestAccountDialog
+          dialogRef={guestDialog}
+          action="wishlist"
+          loginState={catalogSearch === undefined ? undefined : { fromCatalog: true, catalogSearch }}
+        />
+      )}
     </section>
   )
 }

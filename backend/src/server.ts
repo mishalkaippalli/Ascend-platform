@@ -17,11 +17,13 @@ import {
 } from './config/dependencies';
 import { createAuthRouter } from './routes/auth.routes';
 import { createPublisherRouter } from './routes/publisher.routes';
+import { WishlistItem } from './models/wishlist/wishlist-item.model';
 
 const PORT = process.env.PORT || 4000;
 
 const startServer = async (): Promise<void> => {
   await connectDB();
+  await WishlistItem.init();
   await connectRedis();
 
   const limiters = createLoginRateLimiters();

@@ -1,7 +1,11 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { PublishedBookCard } from '../../components/books/PublishedBookCard'
+import { WishlistButton } from '../../components/books/WishlistButton'
+import { GuestAccountDialog } from '../../components/user/GuestAccountDialog'
+import useAuth from '../../hooks/useAuth'
+import { useWishlistStatus } from '../../hooks/useWishlistStatus'
 import { getPublishedBooks } from '../../services/bookCatalogService'
 import type { PublishedBooksResult } from '../../types/publicBook'
 
@@ -56,6 +60,22 @@ function BookCatalog({ page, categoryId, search, onPageChange }: {
 }) {
   const [retryCount, setRetryCount] = useState(0)
   const [catalog, setCatalog] = useState<CatalogState>({ status: 'loading' })
+  const { search: catalogSearch } = useLocation()
+  const { user, isLoading: isAuthLoading } = useAuth()
+  const guestDialog = useRef<HTMLDialogElement>(null)
+  const isGuest = !isAuthLoading && user === null
+  const showWishlist = isGuest || user?.role === 'user'
+  const bookIds = catalog.status === 'ready'
+    ? catalog.result.books.map((book) => book.id)
+    : []
+  const {
+    getBookAction,
+    toggleBook,
+    isLoading: isWishlistLoading,
+    error: wishlistError,
+  } = useWishlistStatus(bookIds)
+  const hasActionError = bookIds.some((bookId) => getBookAction(bookId).status === 'error')
+  const wishlistMessage = wishlistError ?? (hasActionError ? 'Could not update your wishlist. Try again.' : null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -109,13 +129,34 @@ function BookCatalog({ page, categoryId, search, onPageChange }: {
 
       {catalog.status === 'ready' && (
         <>
+          {wishlistMessage && (
+            <p role="alert" className="mb-4 text-sm text-error">{wishlistMessage}</p>
+          )}
           {catalog.result.books.length > 0 ? (
             <ul className="grid grid-cols-1 gap-5 min-[400px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-              {catalog.result.books.map((book) => (
-                <li key={book.id} className="min-w-0">
-                  <PublishedBookCard book={book} />
-                </li>
-              ))}
+              {catalog.result.books.map((book) => {
+                const action = getBookAction(book.id)
+
+                return (
+                  <li key={book.id} className="min-w-0">
+                    <PublishedBookCard
+                      book={book}
+                      wishlistAction={showWishlist ? (
+                        <WishlistButton
+                          bookTitle={book.title}
+                          saved={action.saved}
+                          pending={isWishlistLoading || Boolean(wishlistError) || action.status === 'pending'}
+                          opensAccountDialog={isGuest}
+                          onClick={() => {
+                            if (isGuest) guestDialog.current?.showModal()
+                            else void toggleBook(book.id)
+                          }}
+                        />
+                      ) : undefined}
+                    />
+                  </li>
+                )
+              })}
             </ul>
           ) : (
             <p className="text-sm text-secondary">
@@ -161,6 +202,13 @@ function BookCatalog({ page, categoryId, search, onPageChange }: {
             </nav>
           )}
         </>
+      )}
+      {isGuest && (
+        <GuestAccountDialog
+          dialogRef={guestDialog}
+          action="wishlist"
+          loginState={{ fromCatalog: true, catalogSearch }}
+        />
       )}
     </div>
   )

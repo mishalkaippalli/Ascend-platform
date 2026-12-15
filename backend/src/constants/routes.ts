@@ -34,6 +34,12 @@ export const ROUTES = {
     ME: '/me',
     MY_PHOTO: '/me/photo',
   },
+  WISHLIST: {
+    BASE: '/api/wishlist',
+    ROOT: '/',
+    STATUS: '/status',
+    BY_BOOK_ID: '/:bookId',
+  },
   PUBLISHERS: {
     BASE: '/api/publishers',
     SIGNUP: '/signup',

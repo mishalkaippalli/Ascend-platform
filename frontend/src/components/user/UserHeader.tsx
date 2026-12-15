@@ -23,6 +23,7 @@ import useAuth from '../../hooks/useAuth'
 import { useActiveCategories } from '../../hooks/useActiveCategories'
 import { useTheme } from '../../hooks/useTheme'
 import type { ThemePreference } from '../../context/theme-context'
+import { GuestAccountDialog } from './GuestAccountDialog'
 
 function UserHeader({ catalogPath = '/explore' }: { catalogPath?: '/books' | '/explore' }) {
   const { user, logout } = useAuth()
@@ -520,39 +521,11 @@ function UserHeader({ catalogPath = '/explore' }: { catalogPath?: '/books' | '/e
         )}
       </div>
       {!hasUserAccount && (
-        <dialog
-          ref={guestDialog}
-          aria-labelledby="guest-store-title"
-          aria-describedby="guest-store-message"
-          className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-border bg-surface p-6 text-primary shadow-xl backdrop:bg-black/50"
-        >
-          <h2 id="guest-store-title" className="font-serif text-2xl">Sign in or create an account</h2>
-          <p id="guest-store-message" className="mt-2 text-sm leading-relaxed text-secondary">
-            You need an Ascend account to use your {guestAction}.
-          </p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <Link
-              to="/login"
-              state={{ ...catalogLoginState, action: guestAction }}
-              className="rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-background transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              Sign in
-            </Link>
-            <Link
-              to="/signup"
-              className="rounded-lg border border-border px-4 py-2.5 text-sm font-medium transition hover:bg-background focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              Create account
-            </Link>
-            <button
-              type="button"
-              onClick={() => guestDialog.current?.close()}
-              className="rounded-lg px-4 py-2.5 text-sm font-medium text-secondary transition hover:bg-background hover:text-primary focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              Cancel
-            </button>
-          </div>
-        </dialog>
+        <GuestAccountDialog
+          dialogRef={guestDialog}
+          action={guestAction}
+          loginState={catalogLoginState}
+        />
       )}
     </header>
   )

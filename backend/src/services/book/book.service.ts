@@ -40,6 +40,7 @@ import { NotFoundError } from '../../errors/not-found.error';
 import type {
   IBookRepository,
   IPaginatedBooksResult,
+  IPublishedBookListRow,
 } from '../../interfaces/repository/IBookRepository';
 
 import type { BookDocument, IBook} from '../../models/book/book.model';
@@ -62,6 +63,7 @@ import type {
   IGetPublishedBooksQueryDTO,
   IGetPublishedBooksResultDTO,
   IPublishedBookDetailsDTO,
+  IPublishedBookListItemDTO,
 } from '../../dtos/public-book.dto';
 import type {
   IGetPublisherBooksQueryDTO,
@@ -1134,32 +1136,50 @@ export class BookService implements IBookService {
     });
 
     const cards = await Promise.all(
-      books.map(async (book) => {
-        const coverImageUrl = await this.signPublicBookAsset(
-          book.publisherId,
-          book.id,
-          'coverImage',
-          book.coverImageKey,
-        );
-
-        return {
-          id: book.id,
-          slug: book.slug,
-          title: book.title,
-          authorNames: book.authorNames,
-          categories: book.categories,
-          language: book.language?.trim() || null,
-          coverImageUrl,
-          price: book.priceInPaise / 100,
-          salePrice:
-            book.salePriceInPaise === null ? null : book.salePriceInPaise / 100,
-        };
-      }),
+      books.map((book) => this.toPublishedBookCard(book)),
     );
 
     return {
       books: cards,
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async getPublishedBookCardsByIds(
+    bookIds: readonly Types.ObjectId[],
+  ): Promise<IPublishedBookListItemDTO[]> {
+    if (bookIds.length === 0) return [];
+
+    const { books } = await this._bookRepository.findPublishedBooks({
+      page: 1,
+      limit: bookIds.length,
+      bookIds,
+    });
+
+    return Promise.all(books.map((book) => this.toPublishedBookCard(book)));
+  }
+
+  private async toPublishedBookCard(
+    book: IPublishedBookListRow,
+  ): Promise<IPublishedBookListItemDTO> {
+    const coverImageUrl = await this.signPublicBookAsset(
+      book.publisherId,
+      book.id,
+      'coverImage',
+      book.coverImageKey,
+    );
+
+    return {
+      id: book.id,
+      slug: book.slug,
+      title: book.title,
+      authorNames: book.authorNames,
+      categories: book.categories,
+      language: book.language?.trim() || null,
+      coverImageUrl,
+      price: book.priceInPaise / 100,
+      salePrice:
+        book.salePriceInPaise === null ? null : book.salePriceInPaise / 100,
     };
   }
 
