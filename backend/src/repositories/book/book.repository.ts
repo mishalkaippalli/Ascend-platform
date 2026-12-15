@@ -265,6 +265,7 @@ export class BookRepository
     limit,
     categoryId,
     search,
+    bookIds,
   }: IFindPublishedBooksOptions): Promise<{ books: IPublishedBookListRow[]; total: number }> {
     const skip = Math.min((page - 1) * limit, Number.MAX_SAFE_INTEGER);
     const title = search
@@ -276,6 +277,7 @@ export class BookRepository
           status: BookStatus.PUBLISHED,
           ...(categoryId && { categoryIds: categoryId }),
           ...(title && { title }),
+          ...(bookIds !== undefined && { _id: { $in: bookIds } }),
         },
       },
       { $sort: { publishedAt: -1, _id: -1 } },

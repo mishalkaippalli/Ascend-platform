@@ -13,9 +13,13 @@ import {
   Sun,
   Moon,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PublishedBookCard } from '../components/books/PublishedBookCard'
+import { WishlistButton } from '../components/books/WishlistButton'
+import { GuestAccountDialog } from '../components/user/GuestAccountDialog'
+import useAuth from '../hooks/useAuth'
 import { useTheme } from '../hooks/useTheme'
+import { useWishlistStatus } from '../hooks/useWishlistStatus'
 import { getPublishedBooks } from '../services/bookCatalogService'
 import type { PublishedBook } from '../types/publicBook'
 
@@ -30,6 +34,21 @@ function HomePage() {
     status: 'loading',
   })
   const { theme, setTheme } = useTheme()
+  const { user, isLoading: isAuthLoading } = useAuth()
+  const guestDialog = useRef<HTMLDialogElement>(null)
+  const isGuest = !isAuthLoading && user === null
+  const showWishlist = isGuest || user?.role === 'user'
+  const bookIds = latestBooks.status === 'ready'
+    ? latestBooks.books.map((book) => book.id)
+    : []
+  const {
+    getBookAction,
+    toggleBook,
+    isLoading: isWishlistLoading,
+    error: wishlistError,
+  } = useWishlistStatus(bookIds)
+  const hasActionError = bookIds.some((bookId) => getBookAction(bookId).status === 'error')
+  const wishlistMessage = wishlistError ?? (hasActionError ? 'Could not update your wishlist. Try again.' : null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -327,20 +346,42 @@ function HomePage() {
               Couldn’t load books.
             </p>
           )}
+          {wishlistMessage && (
+            <p role="alert" className="mt-5 text-sm text-error">{wishlistMessage}</p>
+          )}
           {latestBooks.status === 'ready' &&
             (latestBooks.books.length > 0 ? (
               <ul className="mt-6 grid grid-cols-1 gap-5 min-[400px]:grid-cols-2 md:grid-cols-3">
-                {latestBooks.books.map((book) => (
-                  <li key={book.id} className="min-w-0">
-                    <PublishedBookCard book={book} />
-                  </li>
-                ))}
+                {latestBooks.books.map((book) => {
+                  const action = getBookAction(book.id)
+
+                  return (
+                    <li key={book.id} className="min-w-0">
+                      <PublishedBookCard
+                        book={book}
+                        wishlistAction={showWishlist ? (
+                          <WishlistButton
+                            bookTitle={book.title}
+                            saved={action.saved}
+                            pending={isWishlistLoading || Boolean(wishlistError) || action.status === 'pending'}
+                            opensAccountDialog={isGuest}
+                            onClick={() => {
+                              if (isGuest) guestDialog.current?.showModal()
+                              else void toggleBook(book.id)
+                            }}
+                          />
+                        ) : undefined}
+                      />
+                    </li>
+                  )
+                })}
               </ul>
             ) : (
               <p className="mt-5 text-sm text-secondary">
                 No books published yet.
               </p>
             ))}
+          {isGuest && <GuestAccountDialog dialogRef={guestDialog} action="wishlist" />}
         </div>
       </section>
 

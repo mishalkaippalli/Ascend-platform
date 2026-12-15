@@ -29,6 +29,7 @@ import type {
   IGetPublishedBooksQueryDTO,
   IGetPublishedBooksResultDTO,
   IPublishedBookDetailsDTO,
+  IPublishedBookListItemDTO,
 } from '../../../dtos/public-book.dto';
 import type {
   IGetPublisherBooksQueryDTO,
@@ -85,6 +86,10 @@ export interface IBookService {
   getPublishedBooks(
     query: IGetPublishedBooksQueryDTO,
   ): Promise<IGetPublishedBooksResultDTO>;
+
+  getPublishedBookCardsByIds(
+    bookIds: readonly Types.ObjectId[],
+  ): Promise<IPublishedBookListItemDTO[]>;
 
   getPublishedBookDetails(slug: string): Promise<IPublishedBookDetailsDTO>;
 

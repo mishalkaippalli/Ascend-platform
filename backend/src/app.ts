@@ -10,6 +10,7 @@ import categoryRoutes from './routes/category.routes';
 import { errorMiddleware } from './middlewares/error.middleware';
 import adminRoutes from './routes/admin.routes';
 import authorRoutes from './routes/author.routes';
+import wishlistRoutes from './routes/wishlist.routes';
 
 export function createApp(authRouter: Router, publisherRouter: Router) {
   const app = express();
@@ -44,6 +45,7 @@ export function createApp(authRouter: Router, publisherRouter: Router) {
   mountRouter(ROUTES.BOOKS.BASE, bookChapterRoutes);
   mountRouter(ROUTES.CATEGORIES.BASE, categoryRoutes);
   mountRouter(ROUTES.USERS.BASE, userRoutes);
+  mountRouter(ROUTES.WISHLIST.BASE, wishlistRoutes);
   mountRouter(ROUTES.PUBLISHERS.BASE, publisherRouter);
   mountRouter(ROUTES.AUTHORS.BASE, authorRoutes);
 
