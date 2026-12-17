@@ -14,6 +14,7 @@ import UserLayout from '../layouts/UserLayout'
 import ExplorePage from '../pages/user/ExplorePage'
 import UserProfilePage from '../pages/user/UserProfilePage'
 import WishlistPage from '../pages/user/WishlistPage'
+import CartPage from '../pages/user/CartPage'
 import PublisherLayout from '../layouts/PublisherLayout'
 import PublisherDashboardPage from '../pages/publisher/PublisherDashboardPage'
 import AdminLayout from '../layouts/AdminLayout'
@@ -98,6 +99,10 @@ const router = createBrowserRouter([
           {
             path: '/wishlist',
             element: <WishlistPage />,
+          },
+          {
+            path: '/cart',
+            element: <CartPage />,
           },
         ],
       },

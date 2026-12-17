@@ -40,6 +40,11 @@ export const ROUTES = {
     STATUS: '/status',
     BY_BOOK_ID: '/:bookId',
   },
+  CART: {
+    BASE: '/api/cart',
+    ROOT: '/',
+    BY_BOOK_ID: '/:bookId',
+  },
   PUBLISHERS: {
     BASE: '/api/publishers',
     SIGNUP: '/signup',
