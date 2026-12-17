@@ -14,6 +14,7 @@ import {
   Moon,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { AddToCartButton } from '../components/books/AddToCartButton'
 import { PublishedBookCard } from '../components/books/PublishedBookCard'
 import { WishlistButton } from '../components/books/WishlistButton'
 import { GuestAccountDialog } from '../components/user/GuestAccountDialog'
@@ -37,7 +38,7 @@ function HomePage() {
   const { user, isLoading: isAuthLoading } = useAuth()
   const guestDialog = useRef<HTMLDialogElement>(null)
   const isGuest = !isAuthLoading && user === null
-  const showWishlist = isGuest || user?.role === 'user'
+  const showBookActions = isGuest || user?.role === 'user'
   const bookIds = latestBooks.status === 'ready'
     ? latestBooks.books.map((book) => book.id)
     : []
@@ -359,7 +360,15 @@ function HomePage() {
                     <li key={book.id} className="min-w-0">
                       <PublishedBookCard
                         book={book}
-                        wishlistAction={showWishlist ? (
+                        cartAction={showBookActions ? (
+                          <AddToCartButton
+                            key={user?.id ?? 'guest'}
+                            bookId={book.id}
+                            bookTitle={book.title}
+                            variant="compact"
+                          />
+                        ) : undefined}
+                        wishlistAction={showBookActions ? (
                           <WishlistButton
                             bookTitle={book.title}
                             saved={action.saved}

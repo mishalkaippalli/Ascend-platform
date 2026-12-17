@@ -61,12 +61,11 @@ function BookCatalog({ page, categoryId, search, onPageChange }: {
 }) {
   const [retryCount, setRetryCount] = useState(0)
   const [catalog, setCatalog] = useState<CatalogState>({ status: 'loading' })
-  const { pathname, search: catalogSearch } = useLocation()
+  const { search: catalogSearch } = useLocation()
   const { user, isLoading: isAuthLoading } = useAuth()
   const guestDialog = useRef<HTMLDialogElement>(null)
   const isGuest = !isAuthLoading && user === null
-  const showWishlist = isGuest || user?.role === 'user'
-  const showCart = pathname === '/explore' && user?.role === 'user'
+  const showBookActions = isGuest || user?.role === 'user'
   const bookIds = catalog.status === 'ready'
     ? catalog.result.books.map((book) => book.id)
     : []
@@ -143,15 +142,16 @@ function BookCatalog({ page, categoryId, search, onPageChange }: {
                   <li key={book.id} className="min-w-0">
                     <PublishedBookCard
                       book={book}
-                      cartAction={showCart ? (
+                      cartAction={showBookActions ? (
                         <AddToCartButton
-                          key={user.id}
+                          key={user?.id ?? 'guest'}
                           bookId={book.id}
                           bookTitle={book.title}
                           variant="compact"
+                          catalogSearch={catalogSearch}
                         />
                       ) : undefined}
-                      wishlistAction={showWishlist ? (
+                      wishlistAction={showBookActions ? (
                         <WishlistButton
                           bookTitle={book.title}
                           saved={action.saved}
