@@ -1148,6 +1148,13 @@ export class BookService implements IBookService {
   async getPublishedBookCardsByIds(
     bookIds: readonly Types.ObjectId[],
   ): Promise<IPublishedBookListItemDTO[]> {
+    const cards = await this.getPublishedBookCardsWithPricesByIds(bookIds);
+    return cards.map(({ book }) => book);
+  }
+
+  async getPublishedBookCardsWithPricesByIds(
+    bookIds: readonly Types.ObjectId[],
+  ): Promise<{ book: IPublishedBookListItemDTO; unitPriceInPaise: number }[]> {
     if (bookIds.length === 0) return [];
 
     const { books } = await this._bookRepository.findPublishedBooks({
@@ -1156,7 +1163,12 @@ export class BookService implements IBookService {
       bookIds,
     });
 
-    return Promise.all(books.map((book) => this.toPublishedBookCard(book)));
+    return Promise.all(
+      books.map(async (book) => ({
+        book: await this.toPublishedBookCard(book),
+        unitPriceInPaise: book.salePriceInPaise ?? book.priceInPaise,
+      })),
+    );
   }
 
   private async toPublishedBookCard(

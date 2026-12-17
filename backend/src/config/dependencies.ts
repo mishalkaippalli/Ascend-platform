@@ -40,6 +40,12 @@ import type { IWishlistService } from '../interfaces/service/wishlist/IWishlistS
 import { WishlistService } from '../services/wishlist/wishlist.service';
 import { WishlistController } from '../controllers/wishlist.controller';
 
+import { CartRepository } from '../repositories/cart/cart.repository';
+import type { ICartRepository } from '../interfaces/repository/ICartRepository';
+import type { ICartService } from '../interfaces/service/cart/ICartService';
+import { CartService } from '../services/cart/cart.service';
+import { CartController } from '../controllers/cart.controller';
+
 import { BookChapterRepository } from '../repositories/book/book-chapter.repository';
 import { IBookChapterRepository } from '../interfaces/repository/IBookChapterRepository';
 
@@ -109,6 +115,8 @@ const bookChapterRepository: IBookChapterRepository =
 const bookRepository: IBookRepository = new BookRepository();
 
 const wishlistRepository: IWishlistRepository = new WishlistRepository();
+
+const cartRepository: ICartRepository = new CartRepository();
 
 const categoryRepository: ICategoryRepository = new CategoryRepository();
 
@@ -197,6 +205,12 @@ const wishlistService: IWishlistService = new WishlistService(
   bookService,
 );
 
+const cartService: ICartService = new CartService(
+  cartRepository,
+  bookRepository,
+  bookService,
+);
+
 const categoryService: ICategoryService = new CategoryService(
   categoryRepository,
 );
@@ -232,6 +246,8 @@ export const bookChapterController = new BookChapterController(
 export const bookController = new BookController(bookService);
 
 export const wishlistController = new WishlistController(wishlistService);
+
+export const cartController = new CartController(cartService);
 
 export const categoryController = new CategoryController(categoryService);
 

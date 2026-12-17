@@ -17,6 +17,7 @@ import {
 } from './config/dependencies';
 import { createAuthRouter } from './routes/auth.routes';
 import { createPublisherRouter } from './routes/publisher.routes';
+import { CartItem } from './models/cart/cart-item.model';
 import { WishlistItem } from './models/wishlist/wishlist-item.model';
 
 const PORT = process.env.PORT || 4000;
@@ -24,6 +25,7 @@ const PORT = process.env.PORT || 4000;
 const startServer = async (): Promise<void> => {
   await connectDB();
   await WishlistItem.init();
+  await CartItem.init();
   await connectRedis();
 
   const limiters = createLoginRateLimiters();

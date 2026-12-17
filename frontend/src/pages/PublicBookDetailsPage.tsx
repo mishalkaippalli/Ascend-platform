@@ -2,6 +2,7 @@ import { isAxiosError } from 'axios'
 import { ArrowLeft, BookOpen, ChevronRight, Moon, Sun } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
+import { AddToCartButton } from '../components/books/AddToCartButton'
 import { PublishedBookContents } from '../components/books/PublishedBookContents'
 import { PublishedBookCover } from '../components/books/PublishedBookCover'
 import { PublishedBookPreviews } from '../components/books/PublishedBookPreviews'
@@ -306,6 +307,11 @@ function BookOverview({
             price={book.price}
             salePrice={book.salePrice}
             className="flex flex-wrap items-baseline gap-x-3 text-2xl font-semibold"
+          />
+          <AddToCartButton
+            key={user?.id ?? 'guest'}
+            bookId={book.id}
+            catalogSearch={catalogSearch}
           />
           {readSampleAction}
           {showWishlist && (

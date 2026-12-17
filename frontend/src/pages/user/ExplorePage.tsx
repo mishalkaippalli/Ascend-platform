@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
+import { AddToCartButton } from '../../components/books/AddToCartButton'
 import { PublishedBookCard } from '../../components/books/PublishedBookCard'
 import { WishlistButton } from '../../components/books/WishlistButton'
 import { GuestAccountDialog } from '../../components/user/GuestAccountDialog'
@@ -60,11 +61,12 @@ function BookCatalog({ page, categoryId, search, onPageChange }: {
 }) {
   const [retryCount, setRetryCount] = useState(0)
   const [catalog, setCatalog] = useState<CatalogState>({ status: 'loading' })
-  const { search: catalogSearch } = useLocation()
+  const { pathname, search: catalogSearch } = useLocation()
   const { user, isLoading: isAuthLoading } = useAuth()
   const guestDialog = useRef<HTMLDialogElement>(null)
   const isGuest = !isAuthLoading && user === null
   const showWishlist = isGuest || user?.role === 'user'
+  const showCart = pathname === '/explore' && user?.role === 'user'
   const bookIds = catalog.status === 'ready'
     ? catalog.result.books.map((book) => book.id)
     : []
@@ -141,6 +143,14 @@ function BookCatalog({ page, categoryId, search, onPageChange }: {
                   <li key={book.id} className="min-w-0">
                     <PublishedBookCard
                       book={book}
+                      cartAction={showCart ? (
+                        <AddToCartButton
+                          key={user.id}
+                          bookId={book.id}
+                          bookTitle={book.title}
+                          variant="compact"
+                        />
+                      ) : undefined}
                       wishlistAction={showWishlist ? (
                         <WishlistButton
                           bookTitle={book.title}

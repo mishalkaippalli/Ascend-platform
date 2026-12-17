@@ -91,6 +91,10 @@ export interface IBookService {
     bookIds: readonly Types.ObjectId[],
   ): Promise<IPublishedBookListItemDTO[]>;
 
+  getPublishedBookCardsWithPricesByIds(
+    bookIds: readonly Types.ObjectId[],
+  ): Promise<{ book: IPublishedBookListItemDTO; unitPriceInPaise: number }[]>;
+
   getPublishedBookDetails(slug: string): Promise<IPublishedBookDetailsDTO>;
 
   reviewBook(
