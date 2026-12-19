@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { PublishedBookCover } from '../../components/books/PublishedBookCover'
 import { getCart, removeCartBook } from '../../services/user/cartService'
+import { createPendingOrder } from '../../services/user/orderService'
 import type { CartResult } from '../../types/cart'
 
 type CartState =
@@ -16,10 +17,13 @@ const priceFormatter = new Intl.NumberFormat('en-IN', {
 })
 
 function CartPage() {
+  const navigate = useNavigate()
   const [state, setState] = useState<CartState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [removingBookId, setRemovingBookId] = useState<string | null>(null)
   const [removalError, setRemovalError] = useState<string | null>(null)
+  const [isCheckingOut, setIsCheckingOut] = useState(false)
+  const [checkoutError, setCheckoutError] = useState<string | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -41,10 +45,11 @@ function CartPage() {
   }
 
   async function removeBook(bookId: string) {
-    if (removingBookId !== null) return
+    if (isCheckingOut || removingBookId !== null) return
 
     setRemovingBookId(bookId)
     setRemovalError(null)
+    setCheckoutError(null)
     try {
       await removeCartBook(bookId)
       reload()
@@ -52,6 +57,22 @@ function CartPage() {
       setRemovalError('Could not remove this book. Try again.')
     } finally {
       setRemovingBookId(null)
+    }
+  }
+
+  async function proceedToCheckout() {
+    if (isCheckingOut || removingBookId !== null) return
+
+    setIsCheckingOut(true)
+    setCheckoutError(null)
+    try {
+      const order = await createPendingOrder()
+      navigate(`/checkout/${encodeURIComponent(order.orderId)}`, {
+        state: { excludedItems: order.excludedItems },
+      })
+    } catch {
+      setCheckoutError('Could not start checkout. Review your cart and try again.')
+      setIsCheckingOut(false)
     }
   }
 
@@ -121,7 +142,7 @@ function CartPage() {
                       type="button"
                       aria-label={`Remove ${book?.title ?? 'unavailable book'} from cart`}
                       aria-busy={removingBookId === bookId}
-                      disabled={removingBookId !== null}
+                      disabled={isCheckingOut || removingBookId !== null}
                       onClick={() => void removeBook(bookId)}
                       className="min-h-10 rounded text-sm text-secondary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
                     >
@@ -132,12 +153,22 @@ function CartPage() {
               ))}
             </ul>
           </div>
-          <dl className="rounded-xl border border-border bg-surface p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="rounded-xl border border-border bg-surface p-5">
+            <dl className="flex flex-wrap items-baseline justify-between gap-2">
               <dt className="font-medium text-secondary">Subtotal</dt>
               <dd className="text-xl font-semibold tabular-nums">{priceFormatter.format(state.cart.subtotalInPaise / 100)}</dd>
-            </div>
-          </dl>
+            </dl>
+            <button
+              type="button"
+              disabled={isCheckingOut || removingBookId !== null || state.cart.items.every((item) => item.book === null)}
+              aria-busy={isCheckingOut}
+              onClick={() => void proceedToCheckout()}
+              className="mt-4 w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-background hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
+            >
+              {isCheckingOut ? 'Preparing checkout…' : 'Proceed to checkout'}
+            </button>
+            {checkoutError && <p role="alert" className="mt-2 text-sm text-error">{checkoutError}</p>}
+          </div>
         </div>
       )}
     </div>

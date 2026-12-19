@@ -15,6 +15,7 @@ import ExplorePage from '../pages/user/ExplorePage'
 import UserProfilePage from '../pages/user/UserProfilePage'
 import WishlistPage from '../pages/user/WishlistPage'
 import CartPage from '../pages/user/CartPage'
+import CheckoutPage from '../pages/user/CheckoutPage'
 import PublisherLayout from '../layouts/PublisherLayout'
 import PublisherDashboardPage from '../pages/publisher/PublisherDashboardPage'
 import AdminLayout from '../layouts/AdminLayout'
@@ -103,6 +104,10 @@ const router = createBrowserRouter([
           {
             path: '/cart',
             element: <CartPage />,
+          },
+          {
+            path: '/checkout/:orderId',
+            element: <CheckoutPage />,
           },
         ],
       },

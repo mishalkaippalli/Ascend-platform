@@ -46,6 +46,14 @@ import type { ICartService } from '../interfaces/service/cart/ICartService';
 import { CartService } from '../services/cart/cart.service';
 import { CartController } from '../controllers/cart.controller';
 
+import { BookAccessRepository } from '../repositories/book-access/book-access.repository';
+import type { IBookAccessRepository } from '../interfaces/repository/IBookAccessRepository';
+import { OrderRepository } from '../repositories/order/order.repository';
+import type { IOrderRepository } from '../interfaces/repository/IOrderRepository';
+import type { IOrderService } from '../interfaces/service/order/IOrderService';
+import { OrderService } from '../services/order/order.service';
+import { OrderController } from '../controllers/order.controller';
+
 import { BookChapterRepository } from '../repositories/book/book-chapter.repository';
 import { IBookChapterRepository } from '../interfaces/repository/IBookChapterRepository';
 
@@ -117,6 +125,9 @@ const bookRepository: IBookRepository = new BookRepository();
 const wishlistRepository: IWishlistRepository = new WishlistRepository();
 
 const cartRepository: ICartRepository = new CartRepository();
+
+const bookAccessRepository: IBookAccessRepository = new BookAccessRepository();
+const orderRepository: IOrderRepository = new OrderRepository();
 
 const categoryRepository: ICategoryRepository = new CategoryRepository();
 
@@ -211,6 +222,13 @@ const cartService: ICartService = new CartService(
   bookService,
 );
 
+const orderService: IOrderService = new OrderService(
+  cartRepository,
+  bookRepository,
+  bookAccessRepository,
+  orderRepository,
+);
+
 const categoryService: ICategoryService = new CategoryService(
   categoryRepository,
 );
@@ -248,6 +266,8 @@ export const bookController = new BookController(bookService);
 export const wishlistController = new WishlistController(wishlistService);
 
 export const cartController = new CartController(cartService);
+
+export const orderController = new OrderController(orderService);
 
 export const categoryController = new CategoryController(categoryService);
 

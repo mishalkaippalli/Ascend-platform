@@ -45,6 +45,11 @@ export const ROUTES = {
     ROOT: '/',
     BY_BOOK_ID: '/:bookId',
   },
+  ORDERS: {
+    BASE: '/api/orders',
+    ROOT: '/',
+    BY_ID: '/:orderId',
+  },
   PUBLISHERS: {
     BASE: '/api/publishers',
     SIGNUP: '/signup',
