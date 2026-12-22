@@ -19,6 +19,8 @@ import { createAuthRouter } from './routes/auth.routes';
 import { createPublisherRouter } from './routes/publisher.routes';
 import { CartItem } from './models/cart/cart-item.model';
 import { WishlistItem } from './models/wishlist/wishlist-item.model';
+import { Order } from './models/order/order.model';
+import { BookAccess } from './models/book-access/book-access.model';
 
 const PORT = process.env.PORT || 4000;
 
@@ -26,6 +28,8 @@ const startServer = async (): Promise<void> => {
   await connectDB();
   await WishlistItem.init();
   await CartItem.init();
+  await Order.init();
+  await BookAccess.init();
   await connectRedis();
 
   const limiters = createLoginRateLimiters();

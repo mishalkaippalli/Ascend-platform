@@ -1,4 +1,4 @@
-import type { Types } from 'mongoose';
+import type { ClientSession, Types } from 'mongoose';
 
 export interface ICartRepository {
   insertIfMissing(
@@ -13,5 +13,11 @@ export interface ICartRepository {
   removeByUserAndBook(
     userId: Types.ObjectId,
     bookId: Types.ObjectId,
+  ): Promise<void>;
+
+  removePurchasedBooks(
+    userId: Types.ObjectId,
+    bookIds: readonly Types.ObjectId[],
+    session: ClientSession,
   ): Promise<void>;
 }

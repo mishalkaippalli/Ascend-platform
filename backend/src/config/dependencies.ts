@@ -46,6 +46,22 @@ import type { ICartService } from '../interfaces/service/cart/ICartService';
 import { CartService } from '../services/cart/cart.service';
 import { CartController } from '../controllers/cart.controller';
 
+import { BookAccessRepository } from '../repositories/book-access/book-access.repository';
+import type { IBookAccessRepository } from '../interfaces/repository/IBookAccessRepository';
+import { OrderRepository } from '../repositories/order/order.repository';
+import type { IOrderRepository } from '../interfaces/repository/IOrderRepository';
+import type { IOrderService } from '../interfaces/service/order/IOrderService';
+import { OrderService } from '../services/order/order.service';
+import { OrderController } from '../controllers/order.controller';
+
+import type { IPaymentGateway } from '../interfaces/service/payment/IPaymentGateway';
+import type { IPaymentService } from '../interfaces/service/payment/IPaymentService';
+import type { IPaymentWebhookGateway } from '../interfaces/service/payment/IPaymentWebhookGateway';
+import { PaymentService } from '../services/payment/payment.service';
+import { PaymentController } from '../controllers/payment.controller';
+import { RazorpayPaymentGateway } from '../services/payment/razorpay-payment-gateway';
+import { createRazorpayTestClient, getRazorpayWebhookSecret } from './razorpay';
+
 import { BookChapterRepository } from '../repositories/book/book-chapter.repository';
 import { IBookChapterRepository } from '../interfaces/repository/IBookChapterRepository';
 
@@ -118,6 +134,9 @@ const wishlistRepository: IWishlistRepository = new WishlistRepository();
 
 const cartRepository: ICartRepository = new CartRepository();
 
+const bookAccessRepository: IBookAccessRepository = new BookAccessRepository();
+const orderRepository: IOrderRepository = new OrderRepository();
+
 const categoryRepository: ICategoryRepository = new CategoryRepository();
 
 const authorRepository: IAuthorRepository = new AuthorRepository();
@@ -128,6 +147,11 @@ const storageCleanupTaskRepository: IStorageCleanupTaskRepository =
 // --------------------------------------------------
 // Shared services / infrastructure
 // --------------------------------------------------
+
+export const paymentGateway: RazorpayPaymentGateway = new RazorpayPaymentGateway(
+  createRazorpayTestClient,
+  getRazorpayWebhookSecret,
+);
 
 const passwordHasher = new Argon2PasswordHasher();
 
@@ -211,6 +235,29 @@ const cartService: ICartService = new CartService(
   bookService,
 );
 
+const orderService: IOrderService = new OrderService(
+  cartRepository,
+  bookRepository,
+  bookAccessRepository,
+  orderRepository,
+);
+
+const paymentGateways: ReadonlyMap<string, IPaymentGateway> = new Map([
+  [paymentGateway.provider, paymentGateway],
+]);
+
+const paymentWebhookGateways: ReadonlyMap<string, IPaymentWebhookGateway> =
+  new Map([[paymentGateway.provider, paymentGateway]]);
+
+export const paymentService: IPaymentService = new PaymentService(
+  orderRepository,
+  paymentGateways,
+  paymentGateway.provider,
+  bookAccessRepository,
+  cartRepository,
+  paymentWebhookGateways,
+);
+
 const categoryService: ICategoryService = new CategoryService(
   categoryRepository,
 );
@@ -248,6 +295,10 @@ export const bookController = new BookController(bookService);
 export const wishlistController = new WishlistController(wishlistService);
 
 export const cartController = new CartController(cartService);
+
+export const orderController = new OrderController(orderService);
+
+export const paymentController = new PaymentController(paymentService);
 
 export const categoryController = new CategoryController(categoryService);
 

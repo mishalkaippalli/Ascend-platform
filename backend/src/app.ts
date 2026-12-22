@@ -12,6 +12,8 @@ import adminRoutes from './routes/admin.routes';
 import authorRoutes from './routes/author.routes';
 import wishlistRoutes from './routes/wishlist.routes';
 import cartRoutes from './routes/cart.routes';
+import orderRoutes from './routes/order.routes';
+import paymentWebhookRoutes from './routes/payment-webhook.routes';
 
 export function createApp(authRouter: Router, publisherRouter: Router) {
   const app = express();
@@ -37,6 +39,7 @@ export function createApp(authRouter: Router, publisherRouter: Router) {
     }),
   );
 
+  mountRouter(ROUTES.WEBHOOKS.BASE, paymentWebhookRoutes);
   app.use(express.json({ limit: '5mb' }));
   app.use(cookieParser());
 
@@ -48,6 +51,7 @@ export function createApp(authRouter: Router, publisherRouter: Router) {
   mountRouter(ROUTES.USERS.BASE, userRoutes);
   mountRouter(ROUTES.WISHLIST.BASE, wishlistRoutes);
   mountRouter(ROUTES.CART.BASE, cartRoutes);
+  mountRouter(ROUTES.ORDERS.BASE, orderRoutes);
   mountRouter(ROUTES.PUBLISHERS.BASE, publisherRouter);
   mountRouter(ROUTES.AUTHORS.BASE, authorRoutes);
 
