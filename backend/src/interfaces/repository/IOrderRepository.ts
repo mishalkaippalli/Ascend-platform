@@ -1,4 +1,4 @@
-import type { HydratedDocument, Types } from 'mongoose';
+import type { ClientSession, HydratedDocument, Types } from 'mongoose';
 
 import type { IOrder } from '../../models/order/order.model';
 import type { IBaseRepository } from './IBaseRepository';
@@ -13,5 +13,38 @@ export interface IOrderRepository extends Pick<
     orderId: Types.ObjectId,
     userId: Types.ObjectId,
   ): Promise<HydratedDocument<IOrder> | null>;
+
+  findByGatewayOrderId(
+    paymentProvider: string,
+    gatewayOrderId: string,
+  ): Promise<HydratedDocument<IOrder> | null>;
+
+  tryStartPayment(
+    orderId: Types.ObjectId,
+    userId: Types.ObjectId,
+    paymentProvider: string,
+  ): Promise<boolean>;
+
+  saveGatewayOrderId(
+    orderId: Types.ObjectId,
+    userId: Types.ObjectId,
+    paymentProvider: string,
+    gatewayOrderId: string,
+  ): Promise<boolean>;
+
+  completePaidOrder(
+    orderId: Types.ObjectId,
+    userId: Types.ObjectId,
+    paymentProvider: string,
+    gatewayOrderId: string,
+    gatewayPaymentId: string,
+    session: ClientSession,
+  ): Promise<boolean>;
+
+  completeFreeOrder(
+    orderId: Types.ObjectId,
+    userId: Types.ObjectId,
+    session: ClientSession,
+  ): Promise<boolean>;
 }
 

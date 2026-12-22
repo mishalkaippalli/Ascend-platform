@@ -1,4 +1,4 @@
-import { mongo, type Types } from 'mongoose';
+import { mongo, type ClientSession, type Types } from 'mongoose';
 
 import type { ICartRepository } from '../../interfaces/repository/ICartRepository';
 import { CartItem } from '../../models/cart/cart-item.model';
@@ -43,5 +43,19 @@ export class CartRepository implements ICartRepository {
     bookId: Types.ObjectId,
   ): Promise<void> {
     await CartItem.deleteOne({ userId, bookId }).exec();
+  }
+
+  async removePurchasedBooks(
+    userId: Types.ObjectId,
+    bookIds: readonly Types.ObjectId[],
+    session: ClientSession,
+  ): Promise<void> {
+    await CartItem.deleteMany(
+      {
+        userId,
+        bookId: { $in: bookIds },
+      },
+      { session },
+    ).exec();
   }
 }

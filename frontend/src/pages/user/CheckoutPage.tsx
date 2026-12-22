@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { z } from 'zod'
+import { CheckoutPayment } from '../../components/user/CheckoutPayment'
 import { getOrder } from '../../services/user/orderService'
 import type { OrderSummary } from '../../types/order'
 
@@ -80,6 +81,23 @@ function CheckoutSummary({ orderId }: { orderId: string }) {
         <span>Total</span>
         <span className="tabular-nums">{priceFormatter.format(order.totalInPaise / 100)}</span>
       </div>
+      {order.status === 'pending' && (
+        <CheckoutPayment
+          orderId={order.orderId}
+          amountInPaise={order.totalInPaise}
+          onCompleted={() => {
+            setState({
+              status: 'ready',
+              order: { ...order, status: 'completed' },
+            })
+          }}
+        />
+      )}
+      {order.status === 'completed' && (
+        <p role="status" className="mt-4 text-sm font-medium text-primary">
+          Purchase completed successfully.
+        </p>
+      )}
     </section>
   )
 }

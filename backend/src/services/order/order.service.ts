@@ -66,6 +66,14 @@ export class OrderService implements IOrderService {
     }
 
     if (items.length === 0) {
+      if (excludedItems.every(({ reason }) => reason === 'already_owned')) {
+        throw new BadRequestError(
+          excludedItems.length === 1
+            ? 'You already have access to this book.'
+            : 'You already have access to all the books in your cart.',
+        );
+      }
+
       throw new BadRequestError('None of the books in your cart are available to buy.');
     }
 

@@ -49,6 +49,13 @@ export const ROUTES = {
     BASE: '/api/orders',
     ROOT: '/',
     BY_ID: '/:orderId',
+    START_PAYMENT: '/:orderId/payment',
+    VERIFY_PAYMENT: '/:orderId/payment/verify',
+    CLAIM_FREE: '/:orderId/claim',
+  },
+  WEBHOOKS: {
+    BASE: '/api/webhooks',
+    RAZORPAY: '/razorpay',
   },
   PUBLISHERS: {
     BASE: '/api/publishers',

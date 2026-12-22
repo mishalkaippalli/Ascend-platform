@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { PublishedBookCover } from '../../components/books/PublishedBookCover'
@@ -70,8 +71,11 @@ function CartPage() {
       navigate(`/checkout/${encodeURIComponent(order.orderId)}`, {
         state: { excludedItems: order.excludedItems },
       })
-    } catch {
-      setCheckoutError('Could not start checkout. Review your cart and try again.')
+    } catch (error) {
+      const response = isAxiosError<{ message?: string }>(error) ? error.response : undefined
+      const message = response?.status === 400 ? response.data?.message : undefined
+
+      setCheckoutError(message || 'Could not start checkout. Review your cart and try again.')
       setIsCheckingOut(false)
     }
   }
