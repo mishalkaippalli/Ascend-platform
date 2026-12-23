@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState } from 'react'
+import OtpCodeInput from '../../components/auth/OtpCodeInput'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   verifyEmailOtp,
@@ -14,7 +15,6 @@ function VerifyOtpPage() {
   const otpDeliveryFailed = location.state?.otpSent === false
 
   const [otp, setOtp] = useState('')
-  const inputRefs = useRef<Array<HTMLInputElement | null>>([])
   const [error, setError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [serverError, setServerError] = useState('') // Stores errors returned by the backend during OTP verification.
@@ -137,65 +137,15 @@ function VerifyOtpPage() {
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label htmlFor="otp-0" className="mb-2 block text-sm font-medium text-primary">
-              Verification code
-            </label>
-
-            <div className="flex justify-between gap-2">
-              {Array.from({ length: 6 }).map((_, index) => (
-                <input
-                  key={index}
-                  id={index === 0 ? 'otp-0' : undefined}
-                  ref={(element) => {
-                    inputRefs.current[index] = element
-                  }}
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete={index === 0 ? 'one-time-code' : 'off'}
-                  maxLength={1}
-                  value={otp[index] ?? ''}
-                  onChange={(event) => {
-                    const value = event.target.value
-                    // Ignore anything except a single numeric digit.
-                    if (!/^\d?$/.test(value)) return
-
-                    const otpArray = otp.split('')
-                    otpArray[index] = value
-                    const newOtp = otpArray.join('').slice(0, 6)
-
-                    setOtp(newOtp)
-                    setError('')
-                    setServerError('')
-                    setSuccessMessage('')
-
-                    // Move focus to the next box after entering a digit.
-                    if (value && index < 5) inputRefs.current[index + 1]?.focus()
-                  }}
-                  onPaste={(event) => {
-                    event.preventDefault()
-                    const pastedValue = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6)
-                    if (!pastedValue) return
-
-                    setOtp(pastedValue)
-                    setError('')
-                    setServerError('')
-                    setSuccessMessage('')
-
-                    // Focus the box after the last pasted digit.
-                    const nextIndex = Math.min(pastedValue.length, 5)
-                    inputRefs.current[nextIndex]?.focus()
-                  }}
-                  onKeyDown={(event) => {
-                    // Move back when deleting from an empty box.
-                    if (event.key === 'Backspace' && !otp[index] && index > 0) {
-                      inputRefs.current[index - 1]?.focus()
-                    }
-                  }}
-                  className="h-14 w-12 rounded-lg border border-border bg-surface text-center text-xl font-medium text-primary outline-none transition placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
-                  aria-label={`OTP digit ${index + 1}`}
-                />
-              ))}
-            </div>
+            <OtpCodeInput
+              value={otp}
+              onChange={(value) => {
+                setOtp(value)
+                setError('')
+                setServerError('')
+                setSuccessMessage('')
+              }}
+            />
 
             {error && <p role="alert" className="mt-2 rounded-lg border border-error/20 bg-error/10 px-3 py-2 text-sm text-error">{error}</p>}
           </div>
