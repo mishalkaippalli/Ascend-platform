@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import AdminTable from '../../components/admin/AdminTable'
 import { getAdminUsers, updateAdminUserAccountStatus } from '../../services/admin/userService'
 import type { AdminUserListItem, AdminUserListResult, GetAdminUsersParams } from '../../types/adminUser'
 
@@ -202,52 +203,41 @@ export default function AdminUsersPage() {
               {query.page === 1 ? 'No users match your filters.' : 'No users on this page.'}
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
-              <table className="w-full min-w-[42rem] text-left text-sm">
-                <thead className="border-b border-border bg-background text-secondary">
-                  <tr>
-                    <th scope="col" className="px-4 py-3 font-medium">Name</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Email</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Email verification</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Account status</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Joined</th>
-                      <th scope="col" className="px-4 py-3 font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {current.result.users.map((user) => (
-                    <tr key={user.id}>
-                      <th scope="row" className="break-words px-4 py-3 font-semibold">
-                        <Link
-                          to={`/admin/users/${encodeURIComponent(user.id)}`}
-                          className="rounded underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-accent"
-                        >
-                          {user.name}
-                        </Link>
-                      </th>
-                      <td className="break-all px-4 py-3 text-secondary">{user.email}</td>
-                      <td className="px-4 py-3 text-secondary">{user.emailVerified ? 'Verified' : 'Unverified'}</td>
-                      <td className={user.isActive ? 'px-4 py-3 font-medium text-success' : 'px-4 py-3 font-medium text-error'}>
-                        {user.isActive ? 'Active' : 'Blocked'}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-secondary">
-                        <time dateTime={user.createdAt}>{dateFormatter.format(new Date(user.createdAt))}</time>
-                      </td>
-                      <td className="px-4 py-3">
-                        <button
-                          type="button"
-                          aria-label={`${user.isActive ? 'Block' : 'Unblock'} ${user.name}`}
-                          className={`${buttonClass} ${user.isActive ? 'text-error' : 'text-primary'}`}
-                          onClick={() => openAccountAction(user)}
-                        >
-                          {user.isActive ? 'Block' : 'Unblock'}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <AdminTable
+              headings={['Name', 'Email', 'Email verification', 'Account status', 'Joined', 'Actions']}
+              minWidthClass="min-w-[42rem]"
+            >
+              {current.result.users.map((user) => (
+                <tr key={user.id}>
+                  <th scope="row" className="break-words px-4 py-3 font-semibold">
+                    <Link
+                      to={`/admin/users/${encodeURIComponent(user.id)}`}
+                      className="rounded underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-accent"
+                    >
+                      {user.name}
+                    </Link>
+                  </th>
+                  <td className="break-all px-4 py-3 text-secondary">{user.email}</td>
+                  <td className="px-4 py-3 text-secondary">{user.emailVerified ? 'Verified' : 'Unverified'}</td>
+                  <td className={user.isActive ? 'px-4 py-3 font-medium text-success' : 'px-4 py-3 font-medium text-error'}>
+                    {user.isActive ? 'Active' : 'Blocked'}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-secondary">
+                    <time dateTime={user.createdAt}>{dateFormatter.format(new Date(user.createdAt))}</time>
+                  </td>
+                  <td className="px-4 py-3">
+                    <button
+                      type="button"
+                      aria-label={`${user.isActive ? 'Block' : 'Unblock'} ${user.name}`}
+                      className={`${buttonClass} ${user.isActive ? 'text-error' : 'text-primary'}`}
+                      onClick={() => openAccountAction(user)}
+                    >
+                      {user.isActive ? 'Block' : 'Unblock'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </AdminTable>
           )}
 
           {(current.result.pagination.totalPages > 1 || query.page > 1) && (

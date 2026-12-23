@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import AdminTable from '../../components/admin/AdminTable'
 import { RefreshCw } from 'lucide-react'
 import { getAdminBooks } from '../../services/admin/bookService'
 import type { AdminBooksResult, AdminBookStatus } from '../../types/adminBook'
@@ -155,40 +156,30 @@ export default function AdminBooksPage() {
                 No books match these filters on this page.
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
-                <table className="w-full min-w-[36rem] text-left text-sm">
-                  <thead className="border-b border-border bg-background text-secondary">
-                    <tr>
-                      <th scope="col" className="px-4 py-3 font-medium">Book</th>
-                      <th scope="col" className="px-4 py-3 font-medium">Publisher</th>
-                      <th scope="col" className="px-4 py-3 font-medium">Status</th>
-                      <th scope="col" className="px-4 py-3 font-medium">Submitted</th>
-                      <th scope="col" className="px-4 py-3 font-medium">Open</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {data.books.map((book) => (
-                      <tr key={book.id}>
-                        <th scope="row" className="px-4 py-3 font-semibold">{book.title}</th>
-                        <td className="px-4 py-3 text-secondary">{book.publisher.name ?? 'Unavailable'}</td>
-                        <td className="px-4 py-3 text-secondary">{statusLabels[book.status]}</td>
-                        <td className="whitespace-nowrap px-4 py-3 text-secondary">
-                          {book.submittedAt ? dateFormatter.format(new Date(book.submittedAt)) : '—'}
-                        </td>
-                        <td className="px-4 py-3">
-                          <Link
-                            to={'/admin/books/' + encodeURIComponent(book.id)}
-                            aria-label={'Open ' + book.title}
-                            className="rounded font-medium text-primary underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-accent"
-                          >
-                            Open
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <AdminTable
+                headings={['Book', 'Publisher', 'Status', 'Submitted', 'Open']}
+                minWidthClass="min-w-[36rem]"
+              >
+                {data.books.map((book) => (
+                  <tr key={book.id}>
+                    <th scope="row" className="px-4 py-3 font-semibold">{book.title}</th>
+                    <td className="px-4 py-3 text-secondary">{book.publisher.name ?? 'Unavailable'}</td>
+                    <td className="px-4 py-3 text-secondary">{statusLabels[book.status]}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-secondary">
+                      {book.submittedAt ? dateFormatter.format(new Date(book.submittedAt)) : '—'}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Link
+                        to={'/admin/books/' + encodeURIComponent(book.id)}
+                        aria-label={'Open ' + book.title}
+                        className="rounded font-medium text-primary underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-accent"
+                      >
+                        Open
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </AdminTable>
             )}
 
             {(data.pagination.totalPages > 1 || query.page > 1) && (
