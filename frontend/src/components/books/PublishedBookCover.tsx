@@ -5,12 +5,14 @@ interface PublishedBookCoverProps {
   url: string | null
   className: string
   loading?: 'eager' | 'lazy'
+  fit?: 'contain' | 'cover'
 }
 
 export function PublishedBookCover({
   url,
   className,
   loading = 'lazy',
+  fit = 'contain',
 }: PublishedBookCoverProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
 
@@ -21,7 +23,7 @@ export function PublishedBookCover({
           src={url}
           alt=""
           loading={loading}
-          className="absolute inset-0 h-full w-full object-contain"
+          className={`absolute inset-0 h-full w-full ${fit === 'cover' ? 'object-cover' : 'object-contain'}`}
           onError={() => setFailedUrl(url)}
         />
       ) : (

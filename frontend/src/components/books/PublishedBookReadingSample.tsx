@@ -1,5 +1,6 @@
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useMemo, useRef, useState, type RefObject } from 'react'
+import PaginationControls from '../PaginationControls'
 
 const SAMPLE_PAGE_LENGTH = 1200
 const pageButtonClass =
@@ -91,34 +92,18 @@ export function PublishedBookReadingSample({
         </div>
 
         {pages.length > 1 && (
-          <nav
-            aria-label="Reading sample pagination"
+          <PaginationControls
+            label="Reading sample pagination"
+            page={currentIndex + 1}
+            totalPages={pages.length}
+            onPageChange={(page) => goToPage(page - 1)}
+            buttonClassName={pageButtonClass}
             className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-8"
           >
             <p role="status" className="text-sm tabular-nums text-secondary">
               Page {currentIndex + 1} of {pages.length}
             </p>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => goToPage(currentIndex - 1)}
-                disabled={currentIndex === 0}
-                className={pageButtonClass}
-              >
-                <ChevronLeft aria-hidden="true" size={16} />
-                Previous
-              </button>
-              <button
-                type="button"
-                onClick={() => goToPage(currentIndex + 1)}
-                disabled={currentIndex === pages.length - 1}
-                className={pageButtonClass}
-              >
-                Next
-                <ChevronRight aria-hidden="true" size={16} />
-              </button>
-            </div>
-          </nav>
+          </PaginationControls>
         )}
       </div>
     </dialog>

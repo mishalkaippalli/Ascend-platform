@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Eye, EyeOff } from 'lucide-react'
+import PasswordField from '../../components/auth/PasswordField'
 import { isAxiosError } from 'axios'
 
 import useAuth from '../../hooks/useAuth'
@@ -22,7 +22,6 @@ function LoginPage() {
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
 
   const [errors, setErrors] = useState<{
     email?: string
@@ -136,38 +135,16 @@ function LoginPage() {
             )}
           </div>
 
-          <div>
-            <label
-              htmlFor="password"
-              className="mb-2 block text-sm font-medium text-primary"
-            >
-              Password
-            </label>
-
-            <div className="relative">
-              <input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="Enter your password"
-                className="w-full rounded-lg border border-border bg-surface px-4 py-3 pr-12 text-primary outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20"
-              />
-
-              <button
-                type="button"
-                onClick={() => setShowPassword((current) => !current)}
-                className="absolute inset-y-0 right-3 flex items-center text-muted transition hover:text-primary"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-              >
-                {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
-              </button>
-            </div>
-
-            {errors.password && (
-              <p className="mt-2 text-sm text-error">{errors.password}</p>
-            )}
-          </div>
+          <PasswordField
+            id="password"
+            label="Password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="Enter your password"
+            className="w-full rounded-lg border border-border bg-surface px-4 py-3 pr-12 text-primary outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20"
+            autoComplete="current-password"
+            error={errors.password}
+          />
 
           <div className="flex justify-end">
             <Link

@@ -1,7 +1,7 @@
 import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Eye, EyeOff } from 'lucide-react'
+import PasswordField from '../../components/auth/PasswordField'
 import axios from 'axios'
 
 import { resetPassword } from '../../services/auth/authService'
@@ -18,8 +18,6 @@ function ResetPasswordPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
   useEffect(() => {
     if (!resetToken) {
@@ -98,75 +96,33 @@ function ResetPasswordPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
-          <div>
-            <label
-              htmlFor="newPassword"
-              className="mb-2 block text-sm font-medium text-primary"
-            >
-              New password
-            </label>
+          <PasswordField
+            id="newPassword"
+            label="New password"
+            value={newPassword}
+            onChange={(event) => {
+              setNewPassword(event.target.value)
+              setError('')
+              setSuccessMessage('')
+            }}
+            placeholder="Enter your new password"
+            className={inputClassName}
+            autoComplete="new-password"
+          />
 
-            <div className="relative">
-              <input
-                id="newPassword"
-                type={showPassword ? 'text' : 'password'}
-                value={newPassword}
-                onChange={(event) => {
-                  setNewPassword(event.target.value)
-                  setError('')
-                  setSuccessMessage('')
-                }}
-                placeholder="Enter your new password"
-                className={inputClassName}
-                autoComplete="new-password"
-              />
-
-              <button
-                type="button"
-                onClick={() => setShowPassword((previous) => !previous)}
-                className="absolute inset-y-0 right-3 flex items-center text-muted transition hover:text-primary"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-              >
-                {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="confirmPassword"
-              className="mb-2 block text-sm font-medium text-primary"
-            >
-              Confirm password
-            </label>
-
-            <div className="relative">
-              <input
-                id="confirmPassword"
-                type={showConfirmPassword ? 'text' : 'password'}
-                value={confirmPassword}
-                onChange={(event) => {
-                  setConfirmPassword(event.target.value)
-                  setError('')
-                  setSuccessMessage('')
-                }}
-                placeholder="Confirm your new password"
-                className={inputClassName}
-                autoComplete="new-password"
-              />
-
-              <button
-                type="button"
-                onClick={() => setShowConfirmPassword((previous) => !previous)}
-                className="absolute inset-y-0 right-3 flex items-center text-muted transition hover:text-primary"
-                aria-label={
-                  showConfirmPassword ? 'Hide password' : 'Show password'
-                }
-              >
-                {showConfirmPassword ? <EyeOff size={19} /> : <Eye size={19} />}
-              </button>
-            </div>
-          </div>
+          <PasswordField
+            id="confirmPassword"
+            label="Confirm password"
+            value={confirmPassword}
+            onChange={(event) => {
+              setConfirmPassword(event.target.value)
+              setError('')
+              setSuccessMessage('')
+            }}
+            placeholder="Confirm your new password"
+            className={inputClassName}
+            autoComplete="new-password"
+          />
 
           {error && (
             <p

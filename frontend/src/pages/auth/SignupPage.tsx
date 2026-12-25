@@ -1,7 +1,7 @@
 import { useState } from "react"
 import axios from "axios"
 import { useNavigate } from "react-router-dom"
-import { Eye, EyeOff } from "lucide-react"
+import PasswordField from '../../components/auth/PasswordField'
 
 import { signup } from "../../services/auth/authService"
 import { signupSchema } from "../../schemas/authSchema"
@@ -10,9 +10,7 @@ function SignupPage() {
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [showPassword, setShowPassword] = useState(false)
   const [confirmPassword, setConfirmPassword] = useState("")
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
   const [errors, setErrors] = useState<{
     name?: string
@@ -175,97 +173,49 @@ function SignupPage() {
             )}
           </div>
 
-          <div>
-            <label
-              htmlFor="password"
-              className="mb-2 block text-sm font-medium text-primary"
-            >
-              Password *
-            </label>
+          <PasswordField
+            id="password"
+            label="Password"
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value)
+              setServerError("")
 
-            <div className="relative">
-              <input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(event) => {
-                  setPassword(event.target.value)
-                  setServerError("")
+              if (errors.password) {
+                setErrors((previous) => ({
+                  ...previous,
+                  password: undefined,
+                }))
+              }
+            }}
+            placeholder="Create a password"
+            className="w-full rounded-lg border border-border bg-surface px-4 py-3 pr-12 text-primary outline-none transition focus:border-accent"
+            autoComplete="new-password"
+            error={errors.password}
+            requiredMarker
+          />
 
-                  if (errors.password) {
-                    setErrors((previous) => ({
-                      ...previous,
-                      password: undefined,
-                    }))
-                  }
-                }}
-                placeholder="Create a password"
-                className="w-full rounded-lg border border-border bg-surface px-4 py-3 pr-12 text-primary outline-none transition focus:border-accent"
-              />
+          <PasswordField
+            id="confirmPassword"
+            label="Confirm Password"
+            value={confirmPassword}
+            onChange={(event) => {
+              setConfirmPassword(event.target.value)
+              setServerError("")
 
-              <button
-                type="button"
-                onClick={() => setShowPassword((current) => !current)}
-                className="absolute inset-y-0 right-3 flex items-center text-muted transition hover:text-primary"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
-              </button>
-            </div>
-
-            {errors.password && (
-              <p className="mt-2 text-sm text-error">{errors.password}</p>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="confirmPassword"
-              className="mb-2 block text-sm font-medium text-primary"
-            >
-              Confirm Password *
-            </label>
-
-            <div className="relative">
-              <input
-                id="confirmPassword"
-                type={showConfirmPassword ? "text" : "password"}
-                value={confirmPassword}
-                onChange={(event) => {
-                  setConfirmPassword(event.target.value)
-                  setServerError("")
-
-                  if (errors.confirmPassword) {
-                    setErrors((previous) => ({
-                      ...previous,
-                      confirmPassword: undefined,
-                    }))
-                  }
-                }}
-                placeholder="Confirm your password"
-                className="w-full rounded-lg border border-border bg-surface px-4 py-3 pr-12 text-primary outline-none transition focus:border-accent"
-              />
-
-              <button
-                type="button"
-                onClick={() => setShowConfirmPassword((current) => !current)}
-                className="absolute inset-y-0 right-3 flex items-center text-muted transition hover:text-primary"
-                aria-label={
-                  showConfirmPassword
-                    ? "Hide confirm password"
-                    : "Show confirm password"
-                }
-              >
-                {showConfirmPassword ? <EyeOff size={19} /> : <Eye size={19} />}
-              </button>
-            </div>
-
-            {errors.confirmPassword && (
-              <p className="mt-2 text-sm text-error">
-                {errors.confirmPassword}
-              </p>
-            )}
-          </div>
+              if (errors.confirmPassword) {
+                setErrors((previous) => ({
+                  ...previous,
+                  confirmPassword: undefined,
+                }))
+              }
+            }}
+            placeholder="Confirm your password"
+            className="w-full rounded-lg border border-border bg-surface px-4 py-3 pr-12 text-primary outline-none transition focus:border-accent"
+            autoComplete="new-password"
+            error={errors.confirmPassword}
+            requiredMarker
+          />
 
           <button
             type="submit"
