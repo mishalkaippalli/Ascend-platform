@@ -1,37 +1,24 @@
+import { lazy, Suspense, type ComponentType } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 import UserHeader from '../components/user/UserHeader'
 import HomePage from '../pages/HomePage'
-import PublicBookDetailsPage from '../pages/PublicBookDetailsPage'
-import SignupPage from '../pages/auth/SignupPage'
-import VerifyOtpPage from '../pages/auth/VerifyOtpPage'
-import LoginPage from '../pages/auth/LoginPage'
-import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage'
-import VerifyResetOtpPage from '../pages/auth/VerifyResetOtpPage'
-import ResetPasswordPage from '../pages/auth/ResetPasswordPage'
-import PublisherSignupPage from '../pages/publisher/PublisherSignupPage'
 import ProtectedRoute from '../routes/ProtectedRoute'
 import UserLayout from '../layouts/UserLayout'
-import ExplorePage from '../pages/user/ExplorePage'
-import UserProfilePage from '../pages/user/UserProfilePage'
-import WishlistPage from '../pages/user/WishlistPage'
-import CartPage from '../pages/user/CartPage'
-import CheckoutPage from '../pages/user/CheckoutPage'
 import PublisherLayout from '../layouts/PublisherLayout'
-import PublisherDashboardPage from '../pages/publisher/PublisherDashboardPage'
 import AdminLayout from '../layouts/AdminLayout'
-import AdminDashboardPage from '../pages/admin/AdminDashboardPage'
-import AdminUsersPage from '../pages/admin/AdminUsersPage'
-import AdminUserDetailsPage from '../pages/admin/AdminUserDetailsPage'
-import AdminPublishersPage from '../pages/admin/AdminPublishersPage'
-import AdminPublisherDetailsPage from '../pages/admin/AdminPublisherDetailsPage'
-import PublisherProfilePage from '../pages/publisher/PublisherProfilePage'
-import AdminCategoriesPage from '../pages/admin/AdminCategoriesPage'
-import AdminBooksPage from '../pages/admin/AdminBooksPage'
-import AdminBookDetailsPage from '../pages/admin/AdminBookDetailsPage'
 import AdminComingSoonPage from '../pages/admin/AdminComingSoonPage'
-import PublisherCreateBookPage from '../pages/publisher/PublisherCreateBookPage'
-import PublisherMyBooksPage from '../pages/publisher/PublisherMyBooksPage'
-import PublisherBookDetailsPage from '../pages/publisher/PublisherBookDetailsPage'
+
+function lazyPage(load: () => Promise<{ default: ComponentType }>) {
+  const Page = lazy(load)
+
+  return (
+    <Suspense fallback={<p role="status" className="p-6 text-center text-secondary">Loading page…</p>}>
+      <Page />
+    </Suspense>
+  )
+}
+
+const explorePage = lazyPage(() => import('../pages/user/ExplorePage'))
 
 const router = createBrowserRouter([
   {
@@ -44,44 +31,44 @@ const router = createBrowserRouter([
       <div className="min-h-screen bg-background text-primary">
         <UserHeader catalogPath="/books" />
         <main>
-          <ExplorePage />
+          {explorePage}
         </main>
       </div>
     ),
   },
   {
     path: '/books/:slug',
-    element: <PublicBookDetailsPage />,
+    element: lazyPage(() => import('../pages/PublicBookDetailsPage')),
   },
 
   {
     path: '/signup',
-    element: <SignupPage />,
+    element: lazyPage(() => import('../pages/auth/SignupPage')),
   },
   {
     path: '/verify-otp',
-    element: <VerifyOtpPage />,
+    element: lazyPage(() => import('../pages/auth/VerifyOtpPage')),
   },
   {
-  path: '/login',
-  element: <LoginPage />,
+    path: '/login',
+    element: lazyPage(() => import('../pages/auth/LoginPage')),
   },
   {
   path: '/forgot-password',
-  element: <ForgotPasswordPage />,
+  element: lazyPage(() => import('../pages/auth/ForgotPasswordPage')),
   },
   {
   path: '/verify-reset-otp',
-  element: <VerifyResetOtpPage />,
+  element: lazyPage(() => import('../pages/auth/VerifyResetOtpPage')),
   },
   {
   path: '/reset-password',
-  element: <ResetPasswordPage />,
+  element: lazyPage(() => import('../pages/auth/ResetPasswordPage')),
   },
   
   {
   path: '/publisher/signup',
-  element: <PublisherSignupPage />,
+  element: lazyPage(() => import('../pages/publisher/PublisherSignupPage')),
   },
   {
     element: <ProtectedRoute allowedRoles={['user']} />,
@@ -91,23 +78,23 @@ const router = createBrowserRouter([
         children: [
           {
             path: '/explore',
-            element: <ExplorePage />,
+            element: explorePage,
           },
           {
             path: '/profile',
-            element: <UserProfilePage />,
+            element: lazyPage(() => import('../pages/user/UserProfilePage')),
           },
           {
             path: '/wishlist',
-            element: <WishlistPage />,
+            element: lazyPage(() => import('../pages/user/WishlistPage')),
           },
           {
             path: '/cart',
-            element: <CartPage />,
+            element: lazyPage(() => import('../pages/user/CartPage')),
           },
           {
             path: '/checkout/:orderId',
-            element: <CheckoutPage />,
+            element: lazyPage(() => import('../pages/user/CheckoutPage')),
           },
         ],
       },
@@ -121,23 +108,23 @@ const router = createBrowserRouter([
         children: [
           {
             path: '/publisher/dashboard',
-            element: <PublisherDashboardPage />,
+            element: lazyPage(() => import('../pages/publisher/PublisherDashboardPage')),
           },
           {
             path: '/publisher/profile',
-            element: <PublisherProfilePage />,
+            element: lazyPage(() => import('../pages/publisher/PublisherProfilePage')),
           },
           {
             path: '/publisher/books/new',
-            element: <PublisherCreateBookPage />,
+            element: lazyPage(() => import('../pages/publisher/PublisherCreateBookPage')),
           },
           {
             path: '/publisher/books',
-            element: <PublisherMyBooksPage />,
+            element: lazyPage(() => import('../pages/publisher/PublisherMyBooksPage')),
           },
           {
             path: '/publisher/books/:bookId',
-            element: <PublisherBookDetailsPage />,
+            element: lazyPage(() => import('../pages/publisher/PublisherBookDetailsPage')),
           },
         ],
       },
@@ -151,35 +138,35 @@ const router = createBrowserRouter([
         children: [
           {
             path: '/admin/dashboard',
-            element: <AdminDashboardPage />,
+            element: lazyPage(() => import('../pages/admin/AdminDashboardPage')),
           },
           {
             path: '/admin/users',
-            element: <AdminUsersPage />,
+            element: lazyPage(() => import('../pages/admin/AdminUsersPage')),
           },
           {
             path: '/admin/users/:userId',
-            element: <AdminUserDetailsPage />,
+            element: lazyPage(() => import('../pages/admin/AdminUserDetailsPage')),
           },
           {
             path: '/admin/publishers',
-            element: <AdminPublishersPage />,
+            element: lazyPage(() => import('../pages/admin/AdminPublishersPage')),
           },
           {
             path: '/admin/publishers/:publisherId',
-            element: <AdminPublisherDetailsPage />,
+            element: lazyPage(() => import('../pages/admin/AdminPublisherDetailsPage')),
           },
           {
             path: '/admin/categories',
-            element: <AdminCategoriesPage />,
+            element: lazyPage(() => import('../pages/admin/AdminCategoriesPage')),
           },
           {
             path: '/admin/books',
-            element: <AdminBooksPage />,
+            element: lazyPage(() => import('../pages/admin/AdminBooksPage')),
           },
           {
             path: '/admin/books/:bookId',
-            element: <AdminBookDetailsPage />,
+            element: lazyPage(() => import('../pages/admin/AdminBookDetailsPage')),
           },
           // Keep planned features under the same admin access check.
           {
