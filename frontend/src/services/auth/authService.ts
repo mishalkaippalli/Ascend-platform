@@ -1,4 +1,5 @@
 import api from '../api/axios'
+export { refreshAccessToken } from '../api/axios'
 
 import type {
   ApiResponse,
@@ -46,15 +47,6 @@ export async function login(
   )
 
   return response.data.data
-}
-
-export async function refreshAccessToken(): Promise<string> {
-  
-  const response = await api.post<ApiResponse<{ accessToken: string }>>(                         // Requests a new access token using the HttpOnly refresh-token cookie.   // refresh token is attached by browser automaticalay as we set withCredentials: true                                                                                                    
-    '/auth/refresh',
-  )
-
-  return response.data.data.accessToken
 }
 
 export async function forgotPassword(

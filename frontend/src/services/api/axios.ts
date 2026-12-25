@@ -3,7 +3,7 @@ import {
   getAccessToken,
   setAccessToken,
 } from './tokenHolder'
-import { refreshAccessToken } from '../auth/authService'
+import type { ApiResponse } from '../../types/auth'
 
 export const ACCOUNT_BLOCKED_EVENT = 'auth:account-blocked'
 
@@ -15,6 +15,11 @@ const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
   withCredentials: true,
 })
+
+export async function refreshAccessToken(): Promise<string> {
+  const response = await api.post<ApiResponse<{ accessToken: string }>>('/auth/refresh')
+  return response.data.data.accessToken
+}
 
 api.interceptors.request.use((config) => {
   const accessToken = getAccessToken()

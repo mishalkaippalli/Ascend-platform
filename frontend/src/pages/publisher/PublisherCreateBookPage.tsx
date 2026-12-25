@@ -1,4 +1,4 @@
-
+import { areBookFormsEqual, validateBookForm, type BookFormErrors, type BookFormState } from '../../schemas/publisherBookForm'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   AlertCircle,
@@ -37,17 +37,6 @@ import PreviewTextForm from '../../components/publisher/books/PreviewTextForm'
 import BookMediaManagement from '../../components/publisher/books/BookMediaManagement'
 import BookChapterManagement from '../../components/publisher/books/BookChapterManagement'
 
-interface BookFormErrors {
-  title?: string
-  description?: string
-  authors?: string
-  categoryIds?: string
-  price?: string
-  salePrice?: string
-  language?: string
-  previewText?: string
-}
-
 interface CreatedBook {
   id: string
   title: string
@@ -55,18 +44,16 @@ interface CreatedBook {
   status: 'draft'
 }
 
-const initialForm = {
+const initialForm: BookFormState = {
   title: '',
   description: '',
-  authorIds: [] as string[],
-  categoryIds: [] as string[],
+  authorIds: [],
+  categoryIds: [],
   price: '',
   salePrice: '',
   language: '',
   previewText: '',
 }
-
-type BookFormState = typeof initialForm
 
 // Send null for a removed discount and omit an unchanged sale price.
 function toBookUpdatePayload(
@@ -85,28 +72,6 @@ function toBookUpdatePayload(
 interface ChapterCompletionStatus {
   total: number
   complete: number
-}
-
-function areBookFormsEqual(first: BookFormState, second: BookFormState): boolean {
-  const sameIds = (left: string[], right: string[]) => {
-    if (left.length !== right.length) return false
-
-    const sortedLeft = [...left].sort()
-    const sortedRight = [...right].sort()
-
-    return sortedLeft.every((id, index) => id === sortedRight[index])
-  }
-
-  return (
-    first.title === second.title &&
-    first.description === second.description &&
-    sameIds(first.authorIds, second.authorIds) &&
-    sameIds(first.categoryIds, second.categoryIds) &&
-    first.price === second.price &&
-    first.salePrice === second.salePrice &&
-    first.language === second.language &&
-    first.previewText === second.previewText
-  )
 }
 
 function getApiErrorMessage(error: unknown, fallback?: string): string {
@@ -132,13 +97,6 @@ function getApiErrorMessage(error: unknown, fallback?: string): string {
   }
 
   return fallback ?? 'Something went wrong. Please try again.'
-}
-
-// Prices must be non-negative and have at most two decimal places.
-function isValidPrice(value: string): boolean {
-  return /^\d+(\.\d{1,2})?$/.test(value.trim()) &&
-    Number.isFinite(Number(value)) &&
-    Number(value) >= 0
 }
 
 export default function PublisherCreateBookPage() {
@@ -428,73 +386,6 @@ const handleRetryCategories = async () => {
     setSuccessMessage('')
   }
 
-  function validateForm(): BookFormErrors {
-    const nextErrors: BookFormErrors = {}
-
-    const title = form.title.trim()
-    const description = form.description.trim()
-    if (!title) {
-      nextErrors.title = 'Book title is required.'
-    } else if (title.length > 200) {
-      nextErrors.title = 'Title cannot exceed 200 characters.'
-    }
-
-    if (!description) {
-      nextErrors.description = 'Description is required.'
-    } else if (description.length > 10000) {
-      nextErrors.description = 'Description cannot exceed 10,000 characters.'
-    }
-
-    if (form.authorIds.length === 0) {
-      nextErrors.authors = 'Select at least one author.'
-    } else if (form.authorIds.length > 20) {
-      nextErrors.authors = 'You can select a maximum of 20 authors.'
-    }
-
-    if (form.categoryIds.length === 0) {
-      nextErrors.categoryIds = 'Select at least one category.'
-    }
-
-    if (!form.price.trim()) {
-      nextErrors.price = 'Price is required.'
-    } else if (!isValidPrice(form.price)) {
-      nextErrors.price =
-        'Enter a valid non-negative price with up to two decimal places.'
-    }
-
-    if (form.salePrice.trim()) {
-      if (!isValidPrice(form.salePrice)) {
-        nextErrors.salePrice =
-          'Enter a valid sale price with up to two decimal places.'
-      } else if (
-        isValidPrice(form.price) &&
-        Number(form.salePrice) >= Number(form.price)
-      ) {
-        nextErrors.salePrice = 'Sale price must be lower than the regular price.'
-      }
-    }
-
-    if (!form.language.trim()) {
-      nextErrors.language = 'Language is required.'
-    } else if (form.language.trim().length > 50) {
-      nextErrors.language = 'Language cannot exceed 50 characters.'
-    }
-
-  const previewText = form.previewText.trim()
-
-  if (!previewText) {
-    nextErrors.previewText = 'Preview text is required.'
-  } else if (previewText.length < 200) {
-    nextErrors.previewText =
-      'Preview text must contain at least 200 characters.'
-  } else if (previewText.length > 5000) {
-    nextErrors.previewText =
-      'Preview text cannot exceed 5,000 characters.'
-  }
-
-    return nextErrors
-  }
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
@@ -502,7 +393,7 @@ const handleRetryCategories = async () => {
 
     setSubmitError('')
 
-    const validationErrors = validateForm()
+    const validationErrors = validateBookForm(form)
 
     setErrors(validationErrors)
 
@@ -586,7 +477,7 @@ const handleRetryCategories = async () => {
       return true
     }
 
-    const validationErrors = validateForm()
+    const validationErrors = validateBookForm(form)
 
     setErrors(validationErrors)
 
