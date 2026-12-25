@@ -1,6 +1,6 @@
 
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useMatch, useNavigate } from 'react-router-dom'
 import {
   BookOpen,
   LayoutDashboard,
@@ -33,6 +33,7 @@ function AdminHeader() {
   const { user, logout } = useAuth()
   const { theme, setTheme } = useTheme()
   const navigate = useNavigate()
+  const isSettingsPage = Boolean(useMatch('/admin/settings'))
 
   const {
     isOpen: isProfileOpen,
@@ -155,15 +156,15 @@ function AdminHeader() {
             className="hidden items-center gap-0.5 2xl:flex"
           >
             {navigationItems.map(({ label, path, icon: Icon }) => (
-              <Link
+              <NavLink
                 key={path}
                 to={path}
                 title={label}
-                className="flex items-center gap-1.5 rounded-lg px-2 py-2.5 text-xs font-medium text-secondary transition hover:bg-background hover:text-primary"
+                className="flex items-center gap-1.5 rounded-lg px-2 py-2.5 text-xs font-medium text-secondary transition hover:bg-background hover:text-primary aria-[current=page]:bg-primary aria-[current=page]:text-background"
               >
                 <Icon size={16} />
                 {label}
-              </Link>
+              </NavLink>
             ))}
           </nav>
 
@@ -175,7 +176,8 @@ function AdminHeader() {
               onClick={() => setIsProfileOpen((open) => !open)}
               aria-expanded={isProfileOpen}
               aria-label="Open admin profile menu"
-              className="flex items-center gap-2 rounded-xl border border-border p-1.5 pr-2.5 transition hover:bg-background"
+              data-active={isSettingsPage || undefined}
+              className="flex items-center gap-2 rounded-xl border border-border p-1.5 pr-2.5 transition hover:bg-background data-[active=true]:border-accent data-[active=true]:bg-accent-soft"
             >
               <span className="flex size-8 items-center justify-center rounded-lg bg-accent-soft text-accent">
                 <UserRound size={19} />
@@ -210,14 +212,14 @@ function AdminHeader() {
                     Profile
                   </Link>
 
-                  <Link
+                  <NavLink
                     to="/admin/settings"
                     onClick={closeMenus}
-                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-secondary transition hover:bg-background hover:text-primary"
+                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-secondary transition hover:bg-background hover:text-primary aria-[current=page]:bg-primary aria-[current=page]:text-background"
                   >
                     <Settings size={18} />
                     Settings
-                  </Link>
+                  </NavLink>
                 </div>
 
                 {/* Reuse Ascend's shared appearance preferences. */}
@@ -285,15 +287,15 @@ function AdminHeader() {
               className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3"
             >
               {navigationItems.map(({ label, path, icon: Icon }) => (
-                <Link
+                <NavLink
                   key={path}
                   to={path}
                   onClick={closeMenus}
-                  className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-secondary transition hover:bg-background hover:text-primary"
+                  className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-secondary transition hover:bg-background hover:text-primary aria-[current=page]:bg-primary aria-[current=page]:text-background"
                 >
                   <Icon size={19} />
                   {label}
-                </Link>
+                </NavLink>
               ))}
             </nav>
 
@@ -315,14 +317,14 @@ function AdminHeader() {
                   Profile
                 </Link>
 
-                <Link
+                <NavLink
                   to="/admin/settings"
                   onClick={closeMenus}
-                  className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-secondary hover:bg-background hover:text-primary"
+                  className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-secondary hover:bg-background hover:text-primary aria-[current=page]:bg-primary aria-[current=page]:text-background"
                 >
                   <Settings size={17} />
                   Settings
-                </Link>
+                </NavLink>
               </div>
 
               <p className="px-3 pb-2 pt-4 text-xs font-semibold uppercase tracking-wide text-muted">

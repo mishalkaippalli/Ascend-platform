@@ -1,6 +1,6 @@
 
 import { useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   BookOpen,
   ChevronDown,
@@ -56,6 +56,8 @@ function UserHeader({ catalogPath = '/explore' }: { catalogPath?: '/books' | '/e
 
   const hasUserAccount = user?.role === 'user'
   const catalogSearch = location.pathname === catalogPath ? location.search : ''
+  const selectedCategoryId = new URLSearchParams(catalogSearch).get('categoryId') ?? ''
+  const isProfilePage = location.pathname === '/profile'
   const catalogLoginState = { fromCatalog: true, catalogSearch }
 
   function renderGuestStoreActions(mobile = false) {
@@ -155,11 +157,12 @@ function UserHeader({ catalogPath = '/explore' }: { catalogPath?: '/books' | '/e
       <Link
         key={category.id || 'all'}
         to={catalogDestination('categoryId', category.id)}
+        aria-current={location.pathname === catalogPath && selectedCategoryId === category.id ? 'true' : undefined}
         onClick={() => {
           setSearchDraft(null)
           closeMenu()
         }}
-        className="block rounded-lg px-3 py-2 text-sm text-secondary transition hover:bg-background hover:text-primary"
+        className="block rounded-lg px-3 py-2 text-sm text-secondary transition hover:bg-background hover:text-primary aria-[current=true]:bg-primary aria-[current=true]:text-background"
       >
         {category.name}
       </Link>
@@ -214,6 +217,14 @@ function UserHeader({ catalogPath = '/explore' }: { catalogPath?: '/books' | '/e
             <span className="font-serif text-2xl">Ascend</span>
           </Link>
 
+          <NavLink
+            to={catalogPath}
+            end
+            className="hidden rounded-lg px-3 py-2 text-sm font-medium text-secondary transition hover:bg-background hover:text-primary aria-[current=page]:bg-primary aria-[current=page]:text-background md:block"
+          >
+            Explore
+          </NavLink>
+
           {/* Desktop categories */}
           <div ref={categoryDropdownRef} className="relative hidden md:block">
             <button
@@ -241,7 +252,7 @@ function UserHeader({ catalogPath = '/explore' }: { catalogPath?: '/books' | '/e
           {/* Search */}
           <form
             onSubmit={handleSearch}
-            className="hidden min-w-40 max-w-xl flex-1 md:flex"
+            className="hidden min-w-0 max-w-xl flex-1 md:flex"
             role="search"
           >
             <label htmlFor="content-search" className="sr-only">
@@ -291,7 +302,8 @@ function UserHeader({ catalogPath = '/explore' }: { catalogPath?: '/books' | '/e
                     }}
                     aria-expanded={isProfileOpen}
                     aria-label="Open profile menu"
-                    className="flex items-center gap-2 rounded-xl border border-border p-1.5 pr-2.5 transition hover:bg-background"
+                    data-active={isProfilePage || undefined}
+                    className="flex items-center gap-2 rounded-xl border border-border p-1.5 pr-2.5 transition hover:bg-background data-[active=true]:border-accent data-[active=true]:bg-accent-soft"
                   >
                     <span className="flex size-8 items-center justify-center rounded-lg bg-accent-soft text-accent">
                       <UserRound size={19} />
@@ -311,14 +323,14 @@ function UserHeader({ catalogPath = '/explore' }: { catalogPath?: '/books' | '/e
                       </div>
 
                       <div className="py-2">
-                        <Link
+                        <NavLink
                           to="/profile"
                           onClick={() => setIsProfileOpen(false)}
-                          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-secondary transition hover:bg-background hover:text-primary"
+                          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-secondary transition hover:bg-background hover:text-primary aria-[current=page]:bg-primary aria-[current=page]:text-background"
                         >
                           <UserRound size={18} />
                           My Profile
-                        </Link>
+                        </NavLink>
 
                         <Link
                           to="/settings"
@@ -405,6 +417,14 @@ function UserHeader({ catalogPath = '/explore' }: { catalogPath?: '/books' | '/e
         {/* Mobile navigation */}
         {isMobileMenuOpen && (
           <div className="space-y-3 border-t border-border py-4 md:hidden">
+            <NavLink
+              to={catalogPath}
+              end
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="block rounded-lg px-3 py-2 text-sm font-medium text-secondary hover:bg-background hover:text-primary aria-[current=page]:bg-primary aria-[current=page]:text-background"
+            >
+              Explore
+            </NavLink>
             <form onSubmit={handleSearch} role="search">
               <label htmlFor="mobile-content-search" className="sr-only">
                 Search by book title
@@ -452,13 +472,13 @@ function UserHeader({ catalogPath = '/explore' }: { catalogPath?: '/books' | '/e
                 <p className="truncate px-2 text-xs text-muted">{user?.email}</p>
 
                 <div className="mt-2 grid grid-cols-2 gap-1">
-                  <Link
+                  <NavLink
                     to="/profile"
                     onClick={() => setIsMobileMenuOpen(false)}
-                    className="rounded-lg px-2 py-2 text-sm text-secondary hover:bg-background hover:text-primary"
+                    className="rounded-lg px-2 py-2 text-sm text-secondary hover:bg-background hover:text-primary aria-[current=page]:bg-primary aria-[current=page]:text-background"
                   >
                     My Profile
-                  </Link>
+                  </NavLink>
                   <Link
                     to="/settings"
                     onClick={() => setIsMobileMenuOpen(false)}

@@ -1,6 +1,6 @@
 
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useMatch, useNavigate } from 'react-router-dom'
 import {
   BookOpen,
   LayoutDashboard,
@@ -28,6 +28,7 @@ function PublisherHeader() {
   const { user, logout } = useAuth()
   const { theme, setTheme } = useTheme()
   const navigate = useNavigate()
+  const isProfilePage = Boolean(useMatch('/publisher/profile'))
 
   const {
     isOpen: isProfileOpen,
@@ -125,14 +126,14 @@ function PublisherHeader() {
             className="hidden items-center gap-1 xl:flex"
           >
             {navigationItems.map(({ label, path, icon: Icon }) => (
-              <Link
+              <NavLink
                 key={path}
                 to={path}
-                className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-secondary transition hover:bg-background hover:text-primary"
+                className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-secondary transition hover:bg-background hover:text-primary aria-[current=page]:bg-primary aria-[current=page]:text-background"
               >
                 <Icon size={18} />
                 {label}
-              </Link>
+              </NavLink>
             ))}
           </nav>
 
@@ -144,7 +145,8 @@ function PublisherHeader() {
               onClick={() => setIsProfileOpen((open) => !open)}
               aria-expanded={isProfileOpen}
               aria-label="Open publisher profile menu"
-              className="flex items-center gap-2 rounded-xl border border-border p-1.5 pr-3 transition hover:bg-background"
+              data-active={isProfilePage || undefined}
+              className="flex items-center gap-2 rounded-xl border border-border p-1.5 pr-3 transition hover:bg-background data-[active=true]:border-accent data-[active=true]:bg-accent-soft"
             >
               <span className="flex size-8 items-center justify-center rounded-lg bg-accent-soft text-accent">
                 <UserRound size={19} />
@@ -172,14 +174,14 @@ function PublisherHeader() {
                 </div>
 
                 <div className="py-2">
-                  <Link
+                  <NavLink
                     to="/publisher/profile"
                     onClick={closeMenus}
-                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-secondary transition hover:bg-background hover:text-primary"
+                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-secondary transition hover:bg-background hover:text-primary aria-[current=page]:bg-primary aria-[current=page]:text-background"
                   >
                     <UserRound size={18} />
                     Profile
-                  </Link>
+                  </NavLink>
 
                   <Link
                     to="/publisher/settings"
@@ -253,15 +255,15 @@ function PublisherHeader() {
           <div className="space-y-3 border-t border-border py-4 xl:hidden">
             <nav aria-label="Mobile publisher navigation" className="space-y-1">
               {navigationItems.map(({ label, path, icon: Icon }) => (
-                <Link
+                <NavLink
                   key={path}
                   to={path}
                   onClick={closeMenus}
-                  className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-secondary transition hover:bg-background hover:text-primary"
+                  className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-secondary transition hover:bg-background hover:text-primary aria-[current=page]:bg-primary aria-[current=page]:text-background"
                 >
                   <Icon size={19} />
                   {label}
-                </Link>
+                </NavLink>
               ))}
             </nav>
 
@@ -274,14 +276,14 @@ function PublisherHeader() {
               </p>
 
               <div className="mt-2 grid grid-cols-2 gap-1">
-                <Link
+                <NavLink
                   to="/publisher/profile"
                   onClick={closeMenus}
-                  className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-secondary hover:bg-background hover:text-primary"
+                  className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-secondary hover:bg-background hover:text-primary aria-[current=page]:bg-primary aria-[current=page]:text-background"
                 >
                   <UserRound size={17} />
                   Profile
-                </Link>
+                </NavLink>
 
                 <Link
                   to="/publisher/settings"
