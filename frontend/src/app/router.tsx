@@ -1,8 +1,9 @@
 import { lazy, Suspense, type ComponentType } from 'react'
-import { createBrowserRouter } from 'react-router-dom'
+import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 import UserHeader from '../components/user/UserHeader'
 import HomePage from '../pages/HomePage'
 import ProtectedRoute from '../routes/ProtectedRoute'
+import RouteErrorPage from '../routes/RouteErrorPage'
 import UserLayout from '../layouts/UserLayout'
 import PublisherLayout from '../layouts/PublisherLayout'
 import AdminLayout from '../layouts/AdminLayout'
@@ -20,7 +21,7 @@ function lazyPage(load: () => Promise<{ default: ComponentType }>) {
 
 const explorePage = lazyPage(() => import('../pages/user/ExplorePage'))
 
-const router = createBrowserRouter([
+const routes: RouteObject[] = [
   {
     path: '/',
     element: <HomePage />,
@@ -207,6 +208,14 @@ const router = createBrowserRouter([
   },
 
 
+]
+
+const router = createBrowserRouter([
+  {
+    path: '/',
+    errorElement: <RouteErrorPage />,
+    children: routes,
+  },
 ])
 
 export default router
