@@ -25,6 +25,7 @@ import {
 } from 'lucide-react'
 
 import useAuth from '../../hooks/useAuth'
+import { useDismissibleDropdown } from '../../hooks/useDismissibleDropdown'
 import { useTheme } from '../../hooks/useTheme'
 import type { ThemePreference } from '../../context/theme-context'
 
@@ -33,7 +34,12 @@ function AdminHeader() {
   const { theme, setTheme } = useTheme()
   const navigate = useNavigate()
 
-  const [isProfileOpen, setIsProfileOpen] = useState(false)
+  const {
+    isOpen: isProfileOpen,
+    setIsOpen: setIsProfileOpen,
+    dropdownRef: profileDropdownRef,
+    triggerRef: profileTriggerRef,
+  } = useDismissibleDropdown()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState('')
@@ -162,8 +168,9 @@ function AdminHeader() {
           </nav>
 
           {/* Profile dropdown */}
-          <div className="relative hidden shrink-0 2xl:block">
+          <div ref={profileDropdownRef} className="relative hidden shrink-0 2xl:block">
             <button
+              ref={profileTriggerRef}
               type="button"
               onClick={() => setIsProfileOpen((open) => !open)}
               aria-expanded={isProfileOpen}

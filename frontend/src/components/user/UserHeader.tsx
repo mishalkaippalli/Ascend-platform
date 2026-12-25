@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 
 import useAuth from '../../hooks/useAuth'
+import { useDismissibleDropdown } from '../../hooks/useDismissibleDropdown'
 import { useActiveCategories } from '../../hooks/useActiveCategories'
 import { useTheme } from '../../hooks/useTheme'
 import type { ThemePreference } from '../../context/theme-context'
@@ -32,8 +33,18 @@ function UserHeader({ catalogPath = '/explore' }: { catalogPath?: '/books' | '/e
   const navigate = useNavigate()
   const location = useLocation()
 
-  const [isProfileOpen, setIsProfileOpen] = useState(false)
-  const [isCategoryOpen, setIsCategoryOpen] = useState(false)
+  const {
+    isOpen: isProfileOpen,
+    setIsOpen: setIsProfileOpen,
+    dropdownRef: profileDropdownRef,
+    triggerRef: profileTriggerRef,
+  } = useDismissibleDropdown()
+  const {
+    isOpen: isCategoryOpen,
+    setIsOpen: setIsCategoryOpen,
+    dropdownRef: categoryDropdownRef,
+    triggerRef: categoryTriggerRef,
+  } = useDismissibleDropdown()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [searchDraft, setSearchDraft] = useState<string | null>(null)
   const [loadCategories, setLoadCategories] = useState(false)
@@ -204,8 +215,9 @@ function UserHeader({ catalogPath = '/explore' }: { catalogPath?: '/books' | '/e
           </Link>
 
           {/* Desktop categories */}
-          <div className="relative hidden md:block">
+          <div ref={categoryDropdownRef} className="relative hidden md:block">
             <button
+              ref={categoryTriggerRef}
               type="button"
               onClick={() => {
                 setLoadCategories(true)
@@ -269,8 +281,9 @@ function UserHeader({ catalogPath = '/explore' }: { catalogPath?: '/books' | '/e
                 </Link>
 
                 {/* Profile dropdown */}
-                <div className="relative ml-1">
+                <div ref={profileDropdownRef} className="relative ml-1">
                   <button
+                    ref={profileTriggerRef}
                     type="button"
                     onClick={() => {
                       setIsProfileOpen((open) => !open)
