@@ -328,6 +328,7 @@ function PublisherMyBooksPage() {
                       <img
                         src={book.coverImage.url}
                         alt={book.title}
+                        loading="lazy"
                         className="size-full object-cover"
                       />
                     ) : (
