@@ -1,6 +1,6 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
+import PaginationControls from '../../components/PaginationControls'
 import { AddToCartButton } from '../../components/books/AddToCartButton'
 import { PublishedBookCard } from '../../components/books/PublishedBookCard'
 import { WishlistButton } from '../../components/books/WishlistButton'
@@ -179,8 +179,11 @@ function BookCatalog({ page, categoryId, search, onPageChange }: {
           )}
 
           {(page > 1 || catalog.result.pagination.totalPages > 1) && (
-            <nav
-              aria-label="Book catalog pagination"
+            <PaginationControls
+              label="Book catalog pagination"
+              page={page}
+              totalPages={catalog.result.pagination.totalPages}
+              onPageChange={onPageChange}
               className="mt-8 flex flex-wrap items-center justify-between gap-4"
             >
               {page <= catalog.result.pagination.totalPages && (
@@ -188,28 +191,7 @@ function BookCatalog({ page, categoryId, search, onPageChange }: {
                   Page {page} of {catalog.result.pagination.totalPages}
                 </p>
               )}
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => onPageChange(page - 1)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm transition hover:bg-surface disabled:opacity-40"
-                >
-                  <ChevronLeft aria-hidden="true" size={17} />
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  disabled={page >= catalog.result.pagination.totalPages}
-                  onClick={() => onPageChange(page + 1)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm transition hover:bg-surface disabled:opacity-40"
-                >
-                  Next
-                  <ChevronRight aria-hidden="true" size={17} />
-                </button>
-              </div>
-            </nav>
+            </PaginationControls>
           )}
         </>
       )}

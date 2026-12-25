@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import PaginationControls from '../../components/PaginationControls'
 import AdminTable from '../../components/admin/AdminTable'
 import { getAdminUsers, updateAdminUserAccountStatus } from '../../services/admin/userService'
 import type { AdminUserListItem, AdminUserListResult, GetAdminUsersParams } from '../../types/adminUser'
@@ -241,25 +242,17 @@ export default function AdminUsersPage() {
           )}
 
           {(current.result.pagination.totalPages > 1 || query.page > 1) && (
-            <nav aria-label="User pages" className="flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="button"
-                className={buttonClass}
-                disabled={query.page === 1}
-                onClick={() => setQuery((previous) => ({ ...previous, page: previous.page - 1 }))}
-              >
-                Previous
-              </button>
+            <PaginationControls
+              label="User pages"
+              page={query.page}
+              totalPages={current.result.pagination.totalPages}
+              onPageChange={(page) => setQuery((current) => ({ ...current, page }))}
+              className="flex flex-wrap items-center justify-between gap-3"
+              buttonClassName={buttonClass}
+              layout="split"
+            >
               <p className="text-sm text-secondary">Page {current.result.pagination.page}</p>
-              <button
-                type="button"
-                className={buttonClass}
-                disabled={query.page >= current.result.pagination.totalPages}
-                onClick={() => setQuery((previous) => ({ ...previous, page: previous.page + 1 }))}
-              >
-                Next
-              </button>
-            </nav>
+            </PaginationControls>
           )}
         </section>
       )}

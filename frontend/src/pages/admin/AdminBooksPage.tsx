@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import PaginationControls from '../../components/PaginationControls'
 import AdminTable from '../../components/admin/AdminTable'
 import { RefreshCw } from 'lucide-react'
 import { getAdminBooks } from '../../services/admin/bookService'
@@ -183,25 +184,17 @@ export default function AdminBooksPage() {
             )}
 
             {(data.pagination.totalPages > 1 || query.page > 1) && (
-              <nav aria-label="Book pages" className="flex flex-wrap items-center justify-between gap-3">
-                <button
-                  type="button"
-                  className={buttonClass}
-                  disabled={query.page === 1}
-                  onClick={() => setQuery((current) => ({ ...current, page: current.page - 1 }))}
-                >
-                  Previous
-                </button>
+              <PaginationControls
+                label="Book pages"
+                page={query.page}
+                totalPages={data.pagination.totalPages}
+                onPageChange={(page) => setQuery((current) => ({ ...current, page }))}
+                className="flex flex-wrap items-center justify-between gap-3"
+                buttonClassName={buttonClass}
+                layout="split"
+              >
                 <p className="text-sm text-secondary">Page {data.pagination.page}</p>
-                <button
-                  type="button"
-                  className={buttonClass}
-                  disabled={query.page >= data.pagination.totalPages}
-                  onClick={() => setQuery((current) => ({ ...current, page: current.page + 1 }))}
-                >
-                  Next
-                </button>
-              </nav>
+              </PaginationControls>
             )}
           </section>
         )}
