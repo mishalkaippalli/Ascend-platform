@@ -1,6 +1,6 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import PaginationControls from '../../components/PaginationControls'
 import { PublishedBookCard } from '../../components/books/PublishedBookCard'
 import { WishlistButton } from '../../components/books/WishlistButton'
 import { getWishlist, removeWishlistBook } from '../../services/user/wishlistService'
@@ -160,29 +160,16 @@ function WishlistList({ page, onPageChange }: {
       </fieldset>
 
       {pagination.totalPages > 1 && (
-        <nav aria-label="Wishlist pagination" className="mt-8 flex flex-wrap items-center justify-between gap-4">
+        <PaginationControls
+          label="Wishlist pagination"
+          page={page}
+          totalPages={pagination.totalPages}
+          onPageChange={onPageChange}
+          className="mt-8 flex flex-wrap items-center justify-between gap-4"
+          disabled={removingBookId !== null}
+        >
           <p className="text-sm text-secondary">Page {page} of {pagination.totalPages}</p>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={page <= 1 || removingBookId !== null}
-              onClick={() => onPageChange(page - 1)}
-              className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm transition hover:bg-surface disabled:opacity-40"
-            >
-              <ChevronLeft aria-hidden="true" size={17} />
-              Previous
-            </button>
-            <button
-              type="button"
-              disabled={page >= pagination.totalPages || removingBookId !== null}
-              onClick={() => onPageChange(page + 1)}
-              className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm transition hover:bg-surface disabled:opacity-40"
-            >
-              Next
-              <ChevronRight aria-hidden="true" size={17} />
-            </button>
-          </div>
-        </nav>
+        </PaginationControls>
       )}
     </div>
   )

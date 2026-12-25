@@ -7,8 +7,6 @@ import {
   Building2,
   Mail,
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   CheckCircle,
   Eye,
   Search,
@@ -16,6 +14,7 @@ import {
   X,
 } from 'lucide-react'
 
+import PaginationControls from '../../components/PaginationControls'
 import RegistrationDocumentPreview from '../../components/publisher/RegistrationDocumentPreview'
 import {
   getAdminPublishers,
@@ -925,31 +924,19 @@ function AdminPublishersPage() {
           )}
 
           {!isAllPublishersLoading && !allPublishersError && publisherPagination && publisherPagination.totalPages > 1 && (
-            <nav aria-label="Publisher directory pagination" className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <PaginationControls
+              label="Publisher directory pagination"
+              page={publisherPagination.page}
+              totalPages={publisherPagination.totalPages}
+              onPageChange={(page) => setDirectoryQuery((current) => ({ ...current, page }))}
+              className="mt-4 flex flex-wrap items-center justify-between gap-3"
+              buttonClassName={pageButtonClass}
+              disabled={isProcessing}
+            >
               <p className="text-sm text-secondary">
                 Page {publisherPagination.page} of {publisherPagination.totalPages}
               </p>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  className={pageButtonClass}
-                  disabled={isProcessing || publisherPagination.page <= 1}
-                  onClick={() => setDirectoryQuery((current) => ({ ...current, page: current.page - 1 }))}
-                >
-                  <ChevronLeft size={16} aria-hidden="true" />
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  className={pageButtonClass}
-                  disabled={isProcessing || publisherPagination.page >= publisherPagination.totalPages}
-                  onClick={() => setDirectoryQuery((current) => ({ ...current, page: current.page + 1 }))}
-                >
-                  Next
-                  <ChevronRight size={16} aria-hidden="true" />
-                </button>
-              </div>
-            </nav>
+            </PaginationControls>
           )}
         </section>
       </div>
