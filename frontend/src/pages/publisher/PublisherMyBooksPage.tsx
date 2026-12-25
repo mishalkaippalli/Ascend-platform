@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 
 import PaginationControls from '../../components/PaginationControls'
+import { PublishedBookCover } from '../../components/books/PublishedBookCover'
 import { getPublisherBooks } from '../../services/publisher/bookService'
 
 import type {
@@ -322,19 +323,11 @@ function PublisherMyBooksPage() {
                 className="block rounded-2xl border border-border bg-surface p-4 transition hover:border-accent hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:p-5"
               >
                 <div className="flex flex-col gap-4 sm:flex-row">
-                  {/* Cover image */}
-                  <div className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-background sm:size-28">
-                    {book.coverImage?.url ? (
-                      <img
-                        src={book.coverImage.url}
-                        alt={book.title}
-                        loading="lazy"
-                        className="size-full object-cover"
-                      />
-                    ) : (
-                      <BookOpen size={30} className="text-muted" />
-                    )}
-                  </div>
+                  <PublishedBookCover
+                    url={book.coverImage?.url ?? null}
+                    fit="cover"
+                    className="size-24 shrink-0 rounded-xl sm:size-28"
+                  />
 
                   {/* Book information */}
                   <div className="min-w-0 flex-1">
