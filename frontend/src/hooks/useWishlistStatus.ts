@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import useAuth from './useAuth'
+import { notifyBookAdded } from '../components/user/storeFeedback'
 import {
   getWishlistStatus,
   removeWishlistBook,
@@ -79,6 +80,7 @@ export function useWishlistStatus(bookIds: readonly string[]) {
         await removeWishlistBook(bookId)
       } else {
         await saveWishlistBook(bookId)
+        notifyBookAdded('wishlist', userId)
       }
       recordBookAction(key, { saved: !saved, status: 'success' })
     } catch {

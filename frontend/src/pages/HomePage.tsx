@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { AddToCartButton } from '../components/books/AddToCartButton'
+import StoreShortcuts from '../components/user/StoreShortcuts'
 import { PublishedBookCard } from '../components/books/PublishedBookCard'
 import { WishlistButton } from '../components/books/WishlistButton'
 import { GuestAccountDialog } from '../components/user/GuestAccountDialog'
@@ -89,6 +90,7 @@ function HomePage() {
             </span>
           </Link>
 
+          {user?.role === 'user' && <div className="ml-auto mr-2"><StoreShortcuts userId={user.id} /></div>}
           <div className="hidden items-center gap-8 md:flex">
             <Link
               to="/books"

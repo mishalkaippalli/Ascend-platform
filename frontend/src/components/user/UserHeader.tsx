@@ -24,6 +24,7 @@ import { useActiveCategories } from '../../hooks/useActiveCategories'
 import { useTheme } from '../../hooks/useTheme'
 import type { ThemePreference } from '../../context/theme-context'
 import { GuestAccountDialog } from './GuestAccountDialog'
+import StoreShortcuts from './StoreShortcuts'
 
 function UserHeader({ catalogPath = '/explore' }: { catalogPath?: '/books' | '/explore' }) {
   const { user, logout } = useAuth()
@@ -46,37 +47,22 @@ function UserHeader({ catalogPath = '/explore' }: { catalogPath?: '/books' | '/e
   const catalogSearch = location.pathname === catalogPath ? location.search : ''
   const catalogLoginState = { fromCatalog: true, catalogSearch }
 
-  function renderStoreActions(mobile = false) {
+  function renderGuestStoreActions(mobile = false) {
     const actions = [
-      { action: 'wishlist', to: '/wishlist', label: 'Wishlist', Icon: Heart },
-      { action: 'cart', to: '/cart', label: 'Cart', Icon: ShoppingCart },
+      { action: 'wishlist', label: 'Wishlist', Icon: Heart },
+      { action: 'cart', label: 'Cart', Icon: ShoppingCart },
     ] as const
     const className = mobile
       ? 'flex flex-col items-center gap-1 rounded-lg p-2 text-xs text-secondary hover:bg-background hover:text-primary focus-visible:ring-2 focus-visible:ring-accent'
       : 'rounded-lg p-2.5 text-secondary transition hover:bg-background hover:text-primary focus-visible:ring-2 focus-visible:ring-accent'
 
-    return actions.map(({ action, to, label, Icon }) => {
+    return actions.map(({ action, label, Icon }) => {
       const content = (
         <>
           <Icon aria-hidden="true" size={mobile ? 20 : 21} />
           {mobile && label}
         </>
       )
-
-      if (hasUserAccount) {
-        return (
-          <Link
-            key={action}
-            to={to}
-            aria-label={label}
-            title={label}
-            className={className}
-            onClick={mobile ? () => setIsMobileMenuOpen(false) : undefined}
-          >
-            {content}
-          </Link>
-        )
-      }
 
       return (
         <button
@@ -264,11 +250,12 @@ function UserHeader({ catalogPath = '/explore' }: { catalogPath?: '/books' | '/e
           </form>
 
           {/* Quick actions */}
+          {hasUserAccount && <div className="ml-auto"><StoreShortcuts userId={user.id} /></div>}
           <nav
             aria-label="User navigation"
             className="hidden items-center gap-1 md:flex"
           >
-            {renderStoreActions()}
+            {!hasUserAccount && renderGuestStoreActions()}
 
             {hasUserAccount ? (
               <>
@@ -431,7 +418,7 @@ function UserHeader({ catalogPath = '/explore' }: { catalogPath?: '/books' | '/e
             </div>
 
             <div className={hasUserAccount ? "grid grid-cols-3 gap-2 border-t border-border pt-3" : "grid grid-cols-2 gap-2 border-t border-border pt-3"}>
-              {renderStoreActions(true)}
+              {!hasUserAccount && renderGuestStoreActions(true)}
               {hasUserAccount && (
                 <Link
                   to="/notifications"
