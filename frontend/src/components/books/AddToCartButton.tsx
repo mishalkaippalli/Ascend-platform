@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import useAuth from '../../hooks/useAuth'
 import { addCartBook } from '../../services/user/cartService'
 import { GuestAccountDialog } from '../user/GuestAccountDialog'
+import { notifyBookAdded } from '../user/storeFeedback'
 
 interface AddToCartButtonProps {
   bookId: string
@@ -44,6 +45,7 @@ export function AddToCartButton({
     setStatus('adding')
     try {
       await addCartBook(bookId)
+      notifyBookAdded('cart', user.id)
       setStatus('added')
     } catch {
       setStatus('error')

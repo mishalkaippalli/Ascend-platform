@@ -3,6 +3,7 @@ import { ArrowLeft, BookOpen, ChevronRight, Moon, Sun } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { AddToCartButton } from '../components/books/AddToCartButton'
+import StoreShortcuts from '../components/user/StoreShortcuts'
 import { PublishedBookContents } from '../components/books/PublishedBookContents'
 import { PublishedBookCover } from '../components/books/PublishedBookCover'
 import { PublishedBookPreviews } from '../components/books/PublishedBookPreviews'
@@ -57,7 +58,7 @@ function PublicBookDetailsPage() {
 
   return (
     <div className="min-h-screen bg-background text-primary">
-      <header className="border-b border-border bg-background">
+      <header className="sticky top-0 z-50 border-b border-border bg-background">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
           <Link to={browseTo} className="flex items-center gap-2.5">
             <span className="grid size-10 place-items-center rounded-xl bg-primary text-background">
@@ -66,6 +67,7 @@ function PublicBookDetailsPage() {
             <span className="font-serif text-2xl">Ascend</span>
           </Link>
 
+          {user?.role === 'user' && <div className="ml-auto mr-2"><StoreShortcuts userId={user.id} /></div>}
           <button
             type="button"
             aria-label="Toggle color theme"
