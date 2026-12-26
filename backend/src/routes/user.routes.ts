@@ -4,11 +4,13 @@ import { Router } from 'express';
 import {
   authenticateMiddleware,
   authorizationMiddleware,
+  myBooksController,
   userController,
 } from '../config/dependencies';
-import { validate } from '../middlewares/validate.middleware';
+import { validate, validateQuery } from '../middlewares/validate.middleware';
 import { uploadProfilePhoto } from '../middlewares/profile-photo.middleware';
 import { UserRole } from '../types/auth.types';
+import { myBooksQuerySchema } from '../validators/my-books.validator';
 import { updateUserProfileSchema } from '../validators/user.validator';
 
 const router = Router();
@@ -40,6 +42,14 @@ router.post(
   authorizationMiddleware.execute(UserRole.USER),
   uploadProfilePhoto,
   userController.uploadUserPhoto.bind(userController),
+);
+
+router.get(
+  ROUTES.USERS.MY_BOOKS,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.USER),
+  validateQuery(myBooksQuerySchema),
+  myBooksController.getMyBooks.bind(myBooksController),
 );
 
 export default router;
