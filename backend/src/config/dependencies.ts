@@ -34,6 +34,10 @@ import { BookService } from '../services/book/book.service';
 
 import { BookController } from '../controllers/book.controller';
 
+import { MyBooksController } from '../controllers/my-books.controller';
+import type { IMyBooksService } from '../interfaces/service/book/IMyBooksService';
+import { MyBooksService } from '../services/book/my-books.service';
+
 import { WishlistRepository } from '../repositories/wishlist/wishlist.repository';
 import type { IWishlistRepository } from '../interfaces/repository/IWishlistRepository';
 import type { IWishlistService } from '../interfaces/service/wishlist/IWishlistService';
@@ -223,6 +227,11 @@ const bookService: IBookService = new BookService(
   userRepository,
 );
 
+const myBooksService: IMyBooksService = new MyBooksService(
+  bookAccessRepository,
+  bookService,
+);
+
 const wishlistService: IWishlistService = new WishlistService(
   wishlistRepository,
   bookRepository,
@@ -291,6 +300,8 @@ export const bookChapterController = new BookChapterController(
 );
 
 export const bookController = new BookController(bookService);
+
+export const myBooksController = new MyBooksController(myBooksService);
 
 export const wishlistController = new WishlistController(wishlistService);
 

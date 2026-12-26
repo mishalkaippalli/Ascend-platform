@@ -94,9 +94,17 @@ function CheckoutSummary({ orderId }: { orderId: string }) {
         />
       )}
       {order.status === 'completed' && (
-        <p role="status" className="mt-4 text-sm font-medium text-primary">
-          Purchase completed successfully.
-        </p>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <p role="status" className="text-sm font-medium text-primary">
+            Purchase completed successfully.
+          </p>
+          <Link
+            to="/my-books"
+            className="rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-background transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            Go to My Books
+          </Link>
+        </div>
       )}
     </section>
   )

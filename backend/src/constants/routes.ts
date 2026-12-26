@@ -33,6 +33,7 @@ export const ROUTES = {
     BASE: '/api/users',
     ME: '/me',
     MY_PHOTO: '/me/photo',
+    MY_BOOKS: '/me/books',
   },
   WISHLIST: {
     BASE: '/api/wishlist',

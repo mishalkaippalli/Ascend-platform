@@ -90,6 +90,10 @@ const routes: RouteObject[] = [
             element: lazyPage(() => import('../pages/user/WishlistPage')),
           },
           {
+            path: '/my-books',
+            element: lazyPage(() => import('../pages/user/MyBooksPage')),
+          },
+          {
             path: '/cart',
             element: lazyPage(() => import('../pages/user/CartPage')),
           },
