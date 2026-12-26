@@ -1,5 +1,7 @@
 import axios from 'axios'
 import api from '../api/axios'
+import { optimizeBookCover } from './optimizeBookCover'
+import type { BookCoverCrop } from '../../utils/bookCoverCrop'
 import type {
   BookAssetType,
   CompleteBookAssetUploadDTO,
@@ -66,12 +68,15 @@ export async function uploadBookAsset(
   file: File,
   durationSeconds?: number,
   onProgress?: (progress: number) => void,
-): Promise<CompleteBookAssetUploadResponse> {
+  crop?: BookCoverCrop,
+): Promise<CompleteBookAssetUploadResponse & { uploadedFile: File }> {
   if (!file.size) {
     throw new Error('The selected file is empty.')
   }
 
-  const contentType = resolveContentType(assetType, file)
+  const originalContentType = resolveContentType(assetType, file)
+  const uploadFile = assetType === 'coverImage' ? await optimizeBookCover(file, crop) : file
+  const contentType = uploadFile === file ? originalContentType : uploadFile.type
 
   // Step 1: Ask our authenticated backend for a presigned S3 upload URL.
   const uploadUrlResponse = await api.post<ApiResponse<PresignedBookAssetUpload>>(
@@ -85,7 +90,7 @@ export async function uploadBookAsset(
   const { uploadUrl, key } = uploadUrlResponse.data.data
 
   // Step 2: Upload the raw File bytes directly to S3. Do not use FormData.
-  await s3UploadClient.put(uploadUrl, file, {
+  await s3UploadClient.put(uploadUrl, uploadFile, {
     headers: {
       'Content-Type': contentType,
     },
@@ -131,5 +136,5 @@ export async function uploadBookAsset(
   >(`/books/${bookId}/assets/complete`, completionPayload)
 
   onProgress?.(100)
-  return completionResponse.data.data
+  return { ...completionResponse.data.data, uploadedFile: uploadFile }
 }

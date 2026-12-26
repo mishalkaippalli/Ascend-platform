@@ -11,6 +11,8 @@ import {
 import axios from 'axios'
 import { uploadBookAsset } from '../../../services/publisher/bookAssetService'
 import type { BookAssetType } from '../../../types/bookAsset'
+import type { BookCoverCrop } from '../../../utils/bookCoverCrop'
+import BookCoverFraming from './BookCoverFraming'
 
 type MediaKind = 'image' | 'video' | 'audio'
 
@@ -172,6 +174,7 @@ export default function BookMediaManagement({
   const [assets, setAssets] = useState<AssetStates>(() =>
     initialAssetStates(initialAssets),
   )
+  const [coverCrop, setCoverCrop] = useState<BookCoverCrop>()
   const completedRequiredAssets = assetCards.filter(
     (card) => card.required && Boolean(
       assets[card.type].uploadedAsset || assets[card.type].existingAsset,
@@ -220,6 +223,8 @@ export default function BookMediaManagement({
     if (!file) return
 
     if (assets[assetType].isUploading) return
+
+    if (assetType === 'coverImage') setCoverCrop(undefined)
 
     if (assets[assetType].selectedPreviewUrl) {
       releasePreviewUrl(assets[assetType].selectedPreviewUrl)
@@ -275,10 +280,16 @@ export default function BookMediaManagement({
             },
           }))
         },
+        assetType === 'coverImage' ? coverCrop : undefined,
       )
 
       const selectedPreviewUrl = currentAsset.selectedPreviewUrl
-      const previewUrl = selectedPreviewUrl ?? createPreviewUrl(file)
+      const previewUrl = result.uploadedFile === file && selectedPreviewUrl
+        ? selectedPreviewUrl
+        : createPreviewUrl(result.uploadedFile)
+      if (selectedPreviewUrl && selectedPreviewUrl !== previewUrl) {
+        releasePreviewUrl(selectedPreviewUrl)
+      }
       const previousUploadedUrl = currentAsset.uploadedAsset?.previewUrl
 
       if (previousUploadedUrl && previousUploadedUrl !== previewUrl) {
@@ -293,7 +304,7 @@ export default function BookMediaManagement({
           existingAsset: null,
           uploadedAsset: {
             key: result.key,
-            fileName: file.name,
+            fileName: result.uploadedFile.name,
             // Keep a local preview for this session. A fresh details request
             // will provide a new signed URL after the page is reopened.
             previewUrl,
@@ -386,8 +397,19 @@ export default function BookMediaManagement({
               </div>
 
               {previewUrl && (
-                <div className="mt-4 overflow-hidden rounded-lg border border-border bg-surface p-3">
-                  {card.kind === 'image' && (
+                <div className={card.kind === 'image' && asset.selectedFile && !readOnly
+                  ? 'mt-4'
+                  : 'mt-4 overflow-hidden rounded-lg border border-border bg-surface p-3'}
+                >
+                  {card.kind === 'image' && asset.selectedFile && !readOnly ? (
+                    <BookCoverFraming
+                      key={previewUrl}
+                      url={previewUrl}
+                      crop={coverCrop}
+                      disabled={asset.isUploading}
+                      onChange={setCoverCrop}
+                    />
+                  ) : card.kind === 'image' && (
                     <img
                       src={previewUrl}
                       alt="Selected book cover preview"
