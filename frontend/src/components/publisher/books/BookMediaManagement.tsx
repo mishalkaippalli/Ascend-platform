@@ -397,7 +397,10 @@ export default function BookMediaManagement({
               </div>
 
               {previewUrl && (
-                <div className="mt-4 overflow-hidden rounded-lg border border-border bg-surface p-3">
+                <div className={card.kind === 'image' && asset.selectedFile && !readOnly
+                  ? 'mt-4'
+                  : 'mt-4 overflow-hidden rounded-lg border border-border bg-surface p-3'}
+                >
                   {card.kind === 'image' && asset.selectedFile && !readOnly ? (
                     <BookCoverFraming
                       key={previewUrl}
