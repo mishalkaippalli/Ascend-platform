@@ -34,6 +34,8 @@ export const ROUTES = {
     ME: '/me',
     MY_PHOTO: '/me/photo',
     MY_BOOKS: '/me/books',
+    MY_BOOK_BY_ID: '/me/books/:bookId',
+    MY_BOOK_CHAPTER_BY_NUMBER: '/me/books/:bookId/chapters/:chapterNumber',
   },
   WISHLIST: {
     BASE: '/api/wishlist',

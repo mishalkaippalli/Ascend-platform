@@ -75,6 +75,10 @@ const routes: RouteObject[] = [
     element: <ProtectedRoute allowedRoles={['user']} />,
     children: [
       {
+        path: '/my-books/:bookId/read',
+        element: lazyPage(() => import('../pages/user/BookReadingPage')),
+      },
+      {
         element: <UserLayout />,
         children: [
           {
