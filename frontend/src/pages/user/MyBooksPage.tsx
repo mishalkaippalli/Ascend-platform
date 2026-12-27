@@ -114,14 +114,25 @@ function MyBooksList({ page, onPageChange }: {
       <ul className="grid grid-cols-1 gap-5 min-[400px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
         {items.map(({ bookId, book }) => (
           <li key={bookId} className="min-w-0">
-            <article className="h-full overflow-hidden rounded-xl border border-border bg-background">
+            <article className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-background">
               <PublishedBookCover url={book?.coverImageUrl ?? null} className="aspect-[4/5]" />
-              <div className="p-4">
-                <h2 className="break-words font-semibold">{book?.title ?? 'Book unavailable'}</h2>
-                {book && book.authorNames.length > 0 && (
-                  <p className="mt-1 break-words text-sm text-secondary">
-                    By {book.authorNames.join(', ')}
-                  </p>
+              <div className="flex flex-1 flex-col gap-4 p-4">
+                <div>
+                  <h2 className="break-words font-semibold">{book?.title ?? 'Book unavailable'}</h2>
+                  {book && book.authorNames.length > 0 && (
+                    <p className="mt-1 break-words text-sm text-secondary">
+                      By {book.authorNames.join(', ')}
+                    </p>
+                  )}
+                </div>
+                {book && (
+                  <Link
+                    to={`/my-books/${encodeURIComponent(bookId)}/read`}
+                    aria-label={`Read ${book.title}`}
+                    className="mt-auto inline-flex min-h-11 items-center justify-center self-start rounded-lg bg-primary px-4 py-2 text-sm font-medium text-background hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    Read book
+                  </Link>
                 )}
               </div>
             </article>

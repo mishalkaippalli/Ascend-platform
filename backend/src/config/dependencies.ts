@@ -69,9 +69,9 @@ import { createRazorpayTestClient, getRazorpayWebhookSecret } from './razorpay';
 import { BookChapterRepository } from '../repositories/book/book-chapter.repository';
 import { IBookChapterRepository } from '../interfaces/repository/IBookChapterRepository';
 
-import { IBookChapterService } from '../interfaces/service/book/IBookChapterService';
 import { BookChapterService } from '../services/book/book-chapter.service';
 import { BookChapterController } from '../controllers/book-chapter.controller';
+import { PurchasedBookController } from '../controllers/purchased-book.controller';
 
 import { CategoryRepository } from '../repositories/category/category.repository';
 import { ICategoryRepository } from '../interfaces/repository/ICategoryRepository';
@@ -208,14 +208,6 @@ const publisherService: IPublisherService = new PublisherService(
   storageCleanupTaskRepository,
 );
 
-const bookChapterService: IBookChapterService = new BookChapterService(
-  bookChapterRepository,
-  bookRepository,
-  publisherRepository,
-  storageCleanupTaskRepository,
-  storageService
-);
-
 const bookService: IBookService = new BookService(
   bookRepository,
   publisherRepository,
@@ -225,6 +217,16 @@ const bookService: IBookService = new BookService(
   categoryRepository,
   storageCleanupTaskRepository,
   userRepository,
+);
+
+const bookChapterService = new BookChapterService(
+  bookChapterRepository,
+  bookRepository,
+  publisherRepository,
+  storageCleanupTaskRepository,
+  storageService,
+  bookAccessRepository,
+  bookService,
 );
 
 const myBooksService: IMyBooksService = new MyBooksService(
@@ -302,6 +304,10 @@ export const bookChapterController = new BookChapterController(
 export const bookController = new BookController(bookService);
 
 export const myBooksController = new MyBooksController(myBooksService);
+
+export const purchasedBookController = new PurchasedBookController(
+  bookChapterService,
+);
 
 export const wishlistController = new WishlistController(wishlistService);
 

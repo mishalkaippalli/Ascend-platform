@@ -4,6 +4,7 @@ import type { ClientSession } from 'mongoose';
 
 import { randomUUID } from 'node:crypto';
 
+import type { IBookAccessRepository } from '../../interfaces/repository/IBookAccessRepository';
 import { IBookChapterRepository } from '../../interfaces/repository/IBookChapterRepository';
 import { IBookRepository } from '../../interfaces/repository/IBookRepository';
 import { IPublisherRepository } from '../../interfaces/repository/IPublisherRepository';
@@ -12,6 +13,8 @@ import type {
   IBookChapterService,
   IDeleteChapterResult,
 } from '../../interfaces/service/book/IBookChapterService';
+import type { IBookService } from '../../interfaces/service/book/IBookService';
+import type { IPurchasedBookService } from '../../interfaces/service/book/IPurchasedBookService';
 
 import type { BookChapterDocument } from '../../models/book/book-chapter.model';
 import type { BookDocument } from '../../models/book/book.model';
@@ -42,6 +45,7 @@ import type {
   IUpdateBookChapterDTO,
   IBookChapterDetailsDTO
 } from '../../dtos/book-chapter.dto';
+import type { IPurchasedBookOverviewDTO } from '../../dtos/purchased-book.dto';
 
 const UPLOAD_URL_EXPIRES_IN = 300;
 const CHAPTER_MEDIA_DOWNLOAD_URL_EXPIRES_IN = 60 * 60;
@@ -60,13 +64,23 @@ const CHAPTER_MEDIA_CONFIG = {
   { contentType: string; extension: string }
 >;
 
-export class BookChapterService implements IBookChapterService {
+export class BookChapterService
+  implements IBookChapterService, IPurchasedBookService
+{
   constructor(
     private readonly _bookChapterRepository: IBookChapterRepository,
     private readonly _bookRepository: IBookRepository,
     private readonly _publisherRepository: IPublisherRepository,
     private readonly _storageCleanupTaskRepository: IStorageCleanupTaskRepository,
     private readonly _storageService: IStorageService,
+    private readonly _bookAccessRepository: Pick<
+      IBookAccessRepository,
+      'findOwnedBookIds'
+    >,
+    private readonly _bookService: Pick<
+      IBookService,
+      'getPublishedBookCardsByIds'
+    >,
   ) {}
 
   // Checks whether the publisher owns the book
@@ -427,6 +441,63 @@ export class BookChapterService implements IBookChapterService {
     }
 
     return this.loadChapterDetails(book._id, chapterNumber);
+  }
+
+  async getPurchasedBookOverview(
+    userId: Types.ObjectId,
+    bookId: Types.ObjectId,
+  ): Promise<IPurchasedBookOverviewDTO> {
+    await this.requirePurchasedBookAccess(userId, bookId);
+
+    const [book] = await this._bookService.getPublishedBookCardsByIds([bookId]);
+    if (!book) {
+      throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
+    }
+
+    const chapters =
+      await this._bookChapterRepository.findOverviewByBookId(bookId);
+
+    return {
+      bookId: book.id,
+      title: book.title,
+      authorNames: book.authorNames,
+      coverImageUrl: book.coverImageUrl,
+      chapters: chapters.map(({ chapterNumber, title, summary, formats }) => ({
+        chapterNumber,
+        title,
+        ...(summary !== undefined ? { summary } : {}),
+        formats,
+      })),
+    };
+  }
+
+  async getPurchasedBookChapter(
+    userId: Types.ObjectId,
+    bookId: Types.ObjectId,
+    chapterNumber: number,
+  ): Promise<IBookChapterDetailsDTO> {
+    await this.requirePurchasedBookAccess(userId, bookId);
+
+    const book = await this._bookRepository.findById(bookId);
+    if (!book || book.status !== BookStatus.PUBLISHED) {
+      throw new NotFoundError(BOOK_MESSAGES.NOT_FOUND);
+    }
+
+    return this.loadChapterDetails(bookId, chapterNumber);
+  }
+
+  private async requirePurchasedBookAccess(
+    userId: Types.ObjectId,
+    bookId: Types.ObjectId,
+  ): Promise<void> {
+    const ownedBookIds = await this._bookAccessRepository.findOwnedBookIds(
+      userId,
+      [bookId],
+    );
+
+    if (ownedBookIds.length === 0) {
+      throw new ForbiddenError('You do not have access to this book.');
+    }
   }
 
   private async loadChapterDetails(
