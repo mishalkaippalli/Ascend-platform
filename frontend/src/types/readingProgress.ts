@@ -4,3 +4,8 @@ export interface ReadingProgress {
   completionPercentage: number
   lastOpenedChapterNumber: number | null
 }
+
+export interface ChapterTextPosition {
+  characterOffset: number
+  paragraphIndex: number | null
+}

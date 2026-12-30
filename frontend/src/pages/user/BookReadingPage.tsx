@@ -101,8 +101,13 @@ function ReadingChapter({ bookId, chapterNumber, preferredFormat, setPreferredFo
   return (
     <div className="space-y-5">
       <ChapterFormatSwitcher formats={availableFormats} selected={activeFormat} onChange={setPreferredFormat} />
-      <BookReadingContent chapter={chapter} format={activeFormat} onRetryMedia={reloadChapter} />
-      {completionAction}
+      <BookReadingContent
+        chapter={chapter}
+        format={activeFormat}
+        onRetryMedia={reloadChapter}
+        completionAction={completionAction}
+      />
+      {activeFormat !== 'text' && completionAction}
     </div>
   )
 }
@@ -269,7 +274,7 @@ function BookReader({ book }: { book: PurchasedBookOverview }) {
                   : 'inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-background hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 motion-safe:transition-opacity'}
               >
                 {!isChapterComplete && <Check aria-hidden="true" size={18} />}
-                {isSavingChapter ? 'Saving…' : failedToSaveChapter ? `Retry marking as ${completionLabel}` : `Mark as ${completionLabel}`}
+                {isSavingChapter ? 'Saving…' : failedToSaveChapter ? `Retry marking this chapter as ${completionLabel}` : `Mark this chapter as ${completionLabel}`}
               </button>
               {failedToSaveChapter && (
                 <p role="alert" className="text-sm text-error">Could not mark this chapter as {completionLabel}.</p>

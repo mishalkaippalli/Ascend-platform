@@ -1,6 +1,6 @@
 import api from '../api/axios'
 import type { ApiResponse } from '../../types/auth'
-import type { ReadingProgress } from '../../types/readingProgress'
+import type { ChapterTextPosition, ReadingProgress } from '../../types/readingProgress'
 
 export async function getReadingProgress(bookId: string, signal?: AbortSignal) {
   const { data } = await api.get<ApiResponse<ReadingProgress>>(
@@ -20,6 +20,32 @@ export async function saveLastOpenedChapter(
     undefined,
     { signal },
   )
+}
+
+function chapterTextPositionPath(bookId: string, chapterNumber: number): string {
+  return `/users/me/books/${encodeURIComponent(bookId)}/chapters/${chapterNumber}/position/text`
+}
+
+export async function getChapterTextPosition(
+  bookId: string,
+  chapterNumber: number,
+  signal?: AbortSignal,
+): Promise<ChapterTextPosition> {
+  const { data } = await api.get<ApiResponse<ChapterTextPosition>>(
+    chapterTextPositionPath(bookId, chapterNumber),
+    { signal },
+  )
+  return data.data
+}
+
+export async function saveChapterTextPosition(
+  bookId: string,
+  chapterNumber: number,
+  paragraphIndex: number,
+  signal?: AbortSignal,
+  characterOffset = 0,
+): Promise<void> {
+  await api.put(chapterTextPositionPath(bookId, chapterNumber), { paragraphIndex, characterOffset }, { signal })
 }
 
 export async function markChapterComplete(

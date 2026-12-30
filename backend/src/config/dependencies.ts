@@ -44,6 +44,12 @@ import type { IReadingProgressService } from '../interfaces/service/book/IReadin
 import { ReadingProgressRepository } from '../repositories/reading-progress/reading-progress.repository';
 import { ReadingProgressService } from '../services/book/reading-progress.service';
 
+import { ChapterReadingPositionController } from '../controllers/chapter-reading-position.controller';
+import type { IChapterReadingPositionRepository } from '../interfaces/repository/IChapterReadingPositionRepository';
+import type { IChapterReadingPositionService } from '../interfaces/service/book/IChapterReadingPositionService';
+import { ChapterReadingPositionRepository } from '../repositories/reading-progress/chapter-reading-position.repository';
+import { ChapterReadingPositionService } from '../services/book/chapter-reading-position.service';
+
 import { WishlistRepository } from '../repositories/wishlist/wishlist.repository';
 import type { IWishlistRepository } from '../interfaces/repository/IWishlistRepository';
 import type { IWishlistService } from '../interfaces/service/wishlist/IWishlistService';
@@ -147,6 +153,8 @@ const cartRepository: ICartRepository = new CartRepository();
 const bookAccessRepository: IBookAccessRepository = new BookAccessRepository();
 const readingProgressRepository: IReadingProgressRepository =
   new ReadingProgressRepository();
+const chapterReadingPositionRepository: IChapterReadingPositionRepository =
+  new ChapterReadingPositionRepository();
 const orderRepository: IOrderRepository = new OrderRepository();
 
 const categoryRepository: ICategoryRepository = new CategoryRepository();
@@ -250,6 +258,14 @@ const readingProgressService: IReadingProgressService =
     bookChapterRepository,
   );
 
+const chapterReadingPositionService: IChapterReadingPositionService =
+  new ChapterReadingPositionService(
+    chapterReadingPositionRepository,
+    bookAccessRepository,
+    bookRepository,
+    bookChapterRepository,
+  );
+
 const wishlistService: IWishlistService = new WishlistService(
   wishlistRepository,
   bookRepository,
@@ -328,6 +344,9 @@ export const purchasedBookController = new PurchasedBookController(
 export const readingProgressController = new ReadingProgressController(
   readingProgressService,
 );
+
+export const chapterReadingPositionController =
+  new ChapterReadingPositionController(chapterReadingPositionService);
 
 export const wishlistController = new WishlistController(wishlistService);
 
