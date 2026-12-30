@@ -1,5 +1,6 @@
 import { Headphones } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useChapterTextPosition } from '../../hooks/useChapterTextPosition'
 import type { BookChapterDetails } from '../../types/bookChapter'
 import type { ChapterFormat } from './ChapterFormatSwitcher'
 
@@ -16,6 +17,89 @@ const textSizes = [
 ] as const
 
 const playbackSpeeds = [0.75, 1, 1.25, 1.5, 2]
+
+function ChapterText({ chapter, textClassName }: {
+  chapter: BookChapterDetails
+  textClassName: string
+}) {
+  const { savedParagraphIndex, trackParagraph } = useChapterTextPosition(chapter.bookId, chapter.chapterNumber)
+  // Match the backend's blank-line paragraph boundaries and keep single line breaks.
+  const paragraphs = chapter.readingContent.split(/\r?\n[\t ]*\r?\n/).filter((part) => part.trim())
+  const content = useRef<HTMLDivElement>(null)
+  const resumeScrollY = useRef<number | null>(null)
+  const highlightTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null)
+  const recordParagraph = useEffectEvent(trackParagraph)
+  const canResume = savedParagraphIndex !== null && savedParagraphIndex >= 0 && savedParagraphIndex < paragraphs.length
+
+  useEffect(() => {
+    let frame = 0
+    function onScroll() {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        if (resumeScrollY.current === window.scrollY) return
+        resumeScrollY.current = null
+        const container = content.current
+        if (!container) return
+
+        const readingLine = window.innerHeight * 0.25
+        const bounds = container.getBoundingClientRect()
+        if (bounds.top > readingLine || bounds.bottom <= readingLine) return
+
+        const index = Array.from(container.children).findIndex(
+          (paragraph) => paragraph.getBoundingClientRect().bottom > readingLine,
+        )
+        if (index >= 0) recordParagraph(index)
+      })
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      cancelAnimationFrame(frame)
+      clearTimeout(highlightTimer.current)
+    }
+  }, [])
+
+  function continueReading() {
+    if (savedParagraphIndex === null) return
+    const paragraph = content.current?.children.item(savedParagraphIndex)
+    if (!(paragraph instanceof HTMLElement)) return
+
+    paragraph.focus({ preventScroll: true })
+    paragraph.scrollIntoView({ block: 'center', behavior: 'instant' })
+    resumeScrollY.current = window.scrollY
+    trackParagraph(savedParagraphIndex)
+    setHighlightedIndex(savedParagraphIndex)
+    clearTimeout(highlightTimer.current)
+    highlightTimer.current = setTimeout(() => setHighlightedIndex(null), 1800)
+  }
+
+  return (
+    <div className={`mx-auto max-w-[68ch] text-primary ${textClassName}`}>
+      {canResume && (
+        <button
+          type="button"
+          className="mb-6 min-h-11 rounded-lg border border-accent bg-accent-soft px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-accent"
+          onClick={continueReading}
+        >
+          Continue here
+        </button>
+      )}
+      <div ref={content} className="space-y-5 whitespace-pre-wrap wrap-break-word">
+        {paragraphs.map((paragraph, index) => (
+          <p
+            key={index}
+            tabIndex={-1}
+            className={highlightedIndex === index ? 'rounded bg-accent-soft' : undefined}
+          >
+            {paragraph}
+          </p>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 export default function BookReadingContent({
   chapter,
@@ -56,9 +140,7 @@ export default function BookReadingContent({
               </button>
             ))}
           </div>
-          <div className={`mx-auto max-w-[68ch] whitespace-pre-wrap wrap-break-word text-primary ${textSize.className}`}>
-            {chapter.readingContent}
-          </div>
+          <ChapterText chapter={chapter} textClassName={textSize.className} />
         </div>
       )}
 
