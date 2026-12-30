@@ -7,6 +7,12 @@ export interface IReadingProgressService {
     bookId: Types.ObjectId,
   ): Promise<IReadingProgressDTO>;
 
+  saveLastOpenedChapter(
+    userId: Types.ObjectId,
+    bookId: Types.ObjectId,
+    chapterNumber: number,
+  ): Promise<void>;
+
   markChapterComplete(
     userId: Types.ObjectId,
     bookId: Types.ObjectId,

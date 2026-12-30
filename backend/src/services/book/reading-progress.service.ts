@@ -31,12 +31,18 @@ export class ReadingProgressService implements IReadingProgressService {
   ): Promise<IReadingProgressDTO> {
     await this.requireAccessibleBook(userId, bookId);
 
-    const [chapters, completedChapterIds] = await Promise.all([
-      this._bookChapterRepository.findIdsAndNumbersByBookId(bookId),
-      this._readingProgressRepository.findCompletedChapterIds(userId, bookId),
-    ]);
+    const [chapters, completedChapterIds, lastOpenedChapterId] =
+      await Promise.all([
+        this._bookChapterRepository.findIdsAndNumbersByBookId(bookId),
+        this._readingProgressRepository.findCompletedChapterIds(userId, bookId),
+        this._readingProgressRepository.findLastOpenedChapterId(userId, bookId),
+      ]);
 
-    return this.toProgressDTO(chapters, completedChapterIds);
+    return this.toProgressDTO(
+      chapters,
+      completedChapterIds,
+      lastOpenedChapterId,
+    );
   }
 
   markChapterComplete(
@@ -84,7 +90,40 @@ export class ReadingProgressService implements IReadingProgressService {
           chapter._id,
         );
 
-    return this.toProgressDTO(chapters, completedChapterIds);
+    const lastOpenedChapterId =
+      await this._readingProgressRepository.findLastOpenedChapterId(
+        userId,
+        bookId,
+      );
+
+    return this.toProgressDTO(
+      chapters,
+      completedChapterIds,
+      lastOpenedChapterId,
+    );
+  }
+
+  async saveLastOpenedChapter(
+    userId: Types.ObjectId,
+    bookId: Types.ObjectId,
+    chapterNumber: number,
+  ): Promise<void> {
+    await this.requireAccessibleBook(userId, bookId);
+
+    const chapters =
+      await this._bookChapterRepository.findIdsAndNumbersByBookId(bookId);
+    const chapter = chapters.find(
+      (item) => item.chapterNumber === chapterNumber,
+    );
+    if (!chapter) {
+      throw new NotFoundError(BOOK_CHAPTER_MESSAGES.NOT_FOUND);
+    }
+
+    await this._readingProgressRepository.saveLastOpenedChapterId(
+      userId,
+      bookId,
+      chapter._id,
+    );
   }
 
   private async requireAccessibleBook(
@@ -108,6 +147,7 @@ export class ReadingProgressService implements IReadingProgressService {
   private toProgressDTO(
     chapters: { _id: Types.ObjectId; chapterNumber: number }[],
     completedChapterIds: Types.ObjectId[],
+    lastOpenedChapterId: Types.ObjectId | null,
   ): IReadingProgressDTO {
     const completedIds = new Set(
       completedChapterIds.map((id) => id.toString()),
@@ -120,6 +160,9 @@ export class ReadingProgressService implements IReadingProgressService {
     return {
       completedChapterNumbers,
       totalChapters,
+      lastOpenedChapterNumber:
+        chapters.find(({ _id }) => _id.equals(lastOpenedChapterId))
+          ?.chapterNumber ?? null,
       completionPercentage:
         totalChapters === 0
           ? 0
