@@ -10,6 +10,18 @@ export async function getReadingProgress(bookId: string, signal?: AbortSignal) {
   return data.data
 }
 
+export async function saveLastOpenedChapter(
+  bookId: string,
+  chapterNumber: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  await api.put(
+    `/users/me/books/${encodeURIComponent(bookId)}/chapters/${chapterNumber}/position`,
+    undefined,
+    { signal },
+  )
+}
+
 export async function markChapterComplete(
   bookId: string,
   chapterNumber: number,

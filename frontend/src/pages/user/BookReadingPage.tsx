@@ -10,6 +10,7 @@ import {
   getPurchasedBookChapter,
   getPurchasedBookOverview,
 } from '../../services/user/purchasedBookService'
+import { saveLastOpenedChapter } from '../../services/user/readingProgressService'
 import type { BookChapterDetails } from '../../types/bookChapter'
 import type { PurchasedBookOverview } from '../../types/purchasedBook'
 
@@ -55,7 +56,11 @@ function ReadingChapter({ bookId, chapterNumber, preferredFormat, setPreferredFo
 
     getPurchasedBookChapter(bookId, chapterNumber, controller.signal)
       .then((chapter) => {
-        if (!controller.signal.aborted) setChapterRequest({ status: 'ready', data: chapter })
+        if (controller.signal.aborted) return
+
+        setChapterRequest({ status: 'ready', data: chapter })
+        // A failed background save should not interrupt the chapter.
+        void saveLastOpenedChapter(bookId, chapterNumber, controller.signal).catch(() => {})
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
@@ -103,7 +108,7 @@ function ReadingChapter({ bookId, chapterNumber, preferredFormat, setPreferredFo
 }
 
 function BookReader({ book }: { book: PurchasedBookOverview }) {
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [preferredFormat, setPreferredFormat] = useState<ChapterFormat>('text')
   const {
     state: progressState,
@@ -117,16 +122,32 @@ function BookReader({ book }: { book: PurchasedBookOverview }) {
   const chapterHeading = useRef<HTMLHeadingElement>(null)
   const requestedNumber = Number(searchParams.get('chapter'))
   const requestedIndex = book.chapters.findIndex(({ chapterNumber }) => chapterNumber === requestedNumber)
-  const chapterIndex = Math.max(0, requestedIndex)
+  const progress = progressState.status === 'ready' ? progressState.progress : null
+  const savedIndex = book.chapters.findIndex(({ chapterNumber }) => chapterNumber === progress?.lastOpenedChapterNumber)
+  const chapterIndex = requestedIndex >= 0 ? requestedIndex : Math.max(0, savedIndex)
   const activeChapter = book.chapters[chapterIndex]
+  const waitingForResume = requestedIndex < 0 && progressState.status === 'loading'
+
+  useEffect(() => {
+    if (requestedIndex >= 0 || waitingForResume || !activeChapter) return
+
+    setSearchParams((previous) => {
+      const params = new URLSearchParams(previous)
+      params.set('chapter', String(activeChapter.chapterNumber))
+      return params
+    }, { replace: true })
+  }, [activeChapter, requestedIndex, setSearchParams, waitingForResume])
 
   if (!activeChapter) {
     return <p className="rounded-2xl border border-border bg-surface p-5 text-sm text-secondary">This book has no chapters yet.</p>
   }
 
+  if (waitingForResume) {
+    return <p role="status" className="text-sm text-secondary">Finding your last chapter…</p>
+  }
+
   const previous = book.chapters[chapterIndex - 1]
   const next = book.chapters[chapterIndex + 1]
-  const progress = progressState.status === 'ready' ? progressState.progress : null
   const completedChapters = new Set(progress?.completedChapterNumbers)
   const isChapterComplete = completedChapters.has(activeChapter.chapterNumber)
   const isSavingChapter = savingChapterNumber === activeChapter.chapterNumber

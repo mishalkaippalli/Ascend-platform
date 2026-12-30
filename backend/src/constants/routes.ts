@@ -38,6 +38,8 @@ export const ROUTES = {
     MY_BOOK_CHAPTER_BY_NUMBER: '/me/books/:bookId/chapters/:chapterNumber',
     MY_BOOK_PROGRESS: '/me/books/:bookId/progress',
     MY_BOOK_CHAPTER_COMPLETION: '/me/books/:bookId/chapters/:chapterNumber/completion',
+    MY_BOOK_CHAPTER_POSITION:
+      '/me/books/:bookId/chapters/:chapterNumber/position',
   },
   WISHLIST: {
     BASE: '/api/wishlist',

@@ -4,6 +4,42 @@ import type { IReadingProgressRepository } from '../../interfaces/repository/IRe
 import { ReadingProgress } from '../../models/reading-progress/reading-progress.model';
 
 export class ReadingProgressRepository implements IReadingProgressRepository {
+  async findLastOpenedChapterId(
+    userId: Types.ObjectId,
+    bookId: Types.ObjectId,
+  ): Promise<Types.ObjectId | null> {
+    const progress = await ReadingProgress.findOne({ userId, bookId })
+      .select({ _id: 0, lastOpenedChapterId: 1 })
+      .lean()
+      .exec();
+
+    return progress?.lastOpenedChapterId ?? null;
+  }
+
+  async saveLastOpenedChapterId(
+    userId: Types.ObjectId,
+    bookId: Types.ObjectId,
+    chapterId: Types.ObjectId,
+  ): Promise<void> {
+    const filter = { userId, bookId };
+    const update = { $set: { lastOpenedChapterId: chapterId } };
+
+    try {
+      await ReadingProgress.updateOne(filter, update, { upsert: true }).exec();
+    } catch (error) {
+      if (
+        error instanceof mongo.MongoServerError &&
+        error.code === 11000 &&
+        error.keyPattern?.userId === 1 &&
+        error.keyPattern?.bookId === 1
+      ) {
+        await ReadingProgress.updateOne(filter, update).exec();
+        return;
+      }
+      throw error;
+    }
+  }
+
   async findCompletedChapterIds(
     userId: Types.ObjectId,
     bookId: Types.ObjectId,

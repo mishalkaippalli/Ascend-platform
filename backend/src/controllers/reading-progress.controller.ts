@@ -41,6 +41,25 @@ export class ReadingProgressController {
     );
   }
 
+  async saveLastOpenedChapter(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      throw new UnauthorizedError(AUTH_MESSAGES.AUTHENTICATION_REQUIRED);
+    }
+
+    const params = chapterCompletionParamsSchema.safeParse(req.params);
+    if (!params.success) {
+      throw new BadRequestError('Invalid book ID or chapter number.');
+    }
+
+    await this._readingProgressService.saveLastOpenedChapter(
+      new Types.ObjectId(req.user.id),
+      new Types.ObjectId(params.data.bookId),
+      params.data.chapterNumber,
+    );
+
+    res.status(HttpStatusCode.NO_CONTENT).end();
+  }
+
   markChapterComplete(req: Request, res: Response): Promise<void> {
     return this.updateChapterCompletion(req, res, true);
   }

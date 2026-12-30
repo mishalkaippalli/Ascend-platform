@@ -91,4 +91,13 @@ router.delete(
   ),
 );
 
+router.put(
+  ROUTES.USERS.MY_BOOK_CHAPTER_POSITION,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.USER),
+  readingProgressController.saveLastOpenedChapter.bind(
+    readingProgressController,
+  ),
+);
+
 export default router;
