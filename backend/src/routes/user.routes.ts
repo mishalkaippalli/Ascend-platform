@@ -6,6 +6,7 @@ import {
   authorizationMiddleware,
   myBooksController,
   purchasedBookController,
+  readingProgressController,
   userController,
 } from '../config/dependencies';
 import { validate, validateQuery } from '../middlewares/validate.middleware';
@@ -65,6 +66,29 @@ router.get(
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.USER),
   purchasedBookController.getChapter.bind(purchasedBookController),
+);
+
+router.get(
+  ROUTES.USERS.MY_BOOK_PROGRESS,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.USER),
+  readingProgressController.getProgress.bind(readingProgressController),
+);
+
+router.put(
+  ROUTES.USERS.MY_BOOK_CHAPTER_COMPLETION,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.USER),
+  readingProgressController.markChapterComplete.bind(readingProgressController),
+);
+
+router.delete(
+  ROUTES.USERS.MY_BOOK_CHAPTER_COMPLETION,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.USER),
+  readingProgressController.unmarkChapterComplete.bind(
+    readingProgressController,
+  ),
 );
 
 export default router;

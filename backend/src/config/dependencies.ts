@@ -38,6 +38,12 @@ import { MyBooksController } from '../controllers/my-books.controller';
 import type { IMyBooksService } from '../interfaces/service/book/IMyBooksService';
 import { MyBooksService } from '../services/book/my-books.service';
 
+import { ReadingProgressController } from '../controllers/reading-progress.controller';
+import type { IReadingProgressRepository } from '../interfaces/repository/IReadingProgressRepository';
+import type { IReadingProgressService } from '../interfaces/service/book/IReadingProgressService';
+import { ReadingProgressRepository } from '../repositories/reading-progress/reading-progress.repository';
+import { ReadingProgressService } from '../services/book/reading-progress.service';
+
 import { WishlistRepository } from '../repositories/wishlist/wishlist.repository';
 import type { IWishlistRepository } from '../interfaces/repository/IWishlistRepository';
 import type { IWishlistService } from '../interfaces/service/wishlist/IWishlistService';
@@ -139,6 +145,8 @@ const wishlistRepository: IWishlistRepository = new WishlistRepository();
 const cartRepository: ICartRepository = new CartRepository();
 
 const bookAccessRepository: IBookAccessRepository = new BookAccessRepository();
+const readingProgressRepository: IReadingProgressRepository =
+  new ReadingProgressRepository();
 const orderRepository: IOrderRepository = new OrderRepository();
 
 const categoryRepository: ICategoryRepository = new CategoryRepository();
@@ -234,6 +242,14 @@ const myBooksService: IMyBooksService = new MyBooksService(
   bookService,
 );
 
+const readingProgressService: IReadingProgressService =
+  new ReadingProgressService(
+    readingProgressRepository,
+    bookAccessRepository,
+    bookRepository,
+    bookChapterRepository,
+  );
+
 const wishlistService: IWishlistService = new WishlistService(
   wishlistRepository,
   bookRepository,
@@ -307,6 +323,10 @@ export const myBooksController = new MyBooksController(myBooksService);
 
 export const purchasedBookController = new PurchasedBookController(
   bookChapterService,
+);
+
+export const readingProgressController = new ReadingProgressController(
+  readingProgressService,
 );
 
 export const wishlistController = new WishlistController(wishlistService);

@@ -29,6 +29,10 @@ export interface IBookChapterRepository
     session?: ClientSession,
   ): Promise<BookChapterDocument[]>;
 
+  findIdsAndNumbersByBookId(
+    bookId: Types.ObjectId,
+  ): Promise<{ _id: Types.ObjectId; chapterNumber: number }[]>;
+
   findOverviewByBookId(
     bookId: Types.ObjectId,
   ): Promise<BookChapterOverviewRecord[]>;

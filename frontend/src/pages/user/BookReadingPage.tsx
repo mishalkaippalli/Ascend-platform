@@ -1,10 +1,11 @@
 import { isAxiosError } from 'axios'
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, List } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, List } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import BookReadingContent from '../../components/books/BookReadingContent'
 import ChapterFormatSwitcher, { type ChapterFormat } from '../../components/books/ChapterFormatSwitcher'
 import { PublishedBookCover } from '../../components/books/PublishedBookCover'
+import { useReadingProgress } from '../../hooks/useReadingProgress'
 import {
   getPurchasedBookChapter,
   getPurchasedBookOverview,
@@ -39,11 +40,12 @@ function ReadingError({ message, statusCode, onRetry }: {
   )
 }
 
-function ReadingChapter({ bookId, chapterNumber, preferredFormat, setPreferredFormat }: {
+function ReadingChapter({ bookId, chapterNumber, preferredFormat, setPreferredFormat, completionAction }: {
   bookId: string
   chapterNumber: number
   preferredFormat: ChapterFormat
   setPreferredFormat: (format: ChapterFormat) => void
+  completionAction: ReactNode
 }) {
   const [chapterRequest, setChapterRequest] = useState<ReadingRequest<BookChapterDetails>>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -95,6 +97,7 @@ function ReadingChapter({ bookId, chapterNumber, preferredFormat, setPreferredFo
     <div className="space-y-5">
       <ChapterFormatSwitcher formats={availableFormats} selected={activeFormat} onChange={setPreferredFormat} />
       <BookReadingContent chapter={chapter} format={activeFormat} onRetryMedia={reloadChapter} />
+      {completionAction}
     </div>
   )
 }
@@ -102,6 +105,14 @@ function ReadingChapter({ bookId, chapterNumber, preferredFormat, setPreferredFo
 function BookReader({ book }: { book: PurchasedBookOverview }) {
   const [searchParams] = useSearchParams()
   const [preferredFormat, setPreferredFormat] = useState<ChapterFormat>('text')
+  const {
+    state: progressState,
+    savingChapterNumber,
+    failedChapterNumber,
+    retryLoad,
+    completeChapter,
+    uncompleteChapter,
+  } = useReadingProgress(book.bookId)
   const mobileMenu = useRef<HTMLDetailsElement>(null)
   const chapterHeading = useRef<HTMLHeadingElement>(null)
   const requestedNumber = Number(searchParams.get('chapter'))
@@ -115,6 +126,13 @@ function BookReader({ book }: { book: PurchasedBookOverview }) {
 
   const previous = book.chapters[chapterIndex - 1]
   const next = book.chapters[chapterIndex + 1]
+  const progress = progressState.status === 'ready' ? progressState.progress : null
+  const completedChapters = new Set(progress?.completedChapterNumbers)
+  const isChapterComplete = completedChapters.has(activeChapter.chapterNumber)
+  const isSavingChapter = savingChapterNumber === activeChapter.chapterNumber
+  const failedToSaveChapter = failedChapterNumber === activeChapter.chapterNumber
+  const completionLabel = isChapterComplete ? 'unread' : 'read'
+  const saveChapterCompletion = isChapterComplete ? uncompleteChapter : completeChapter
 
   function goToChapter() {
     mobileMenu.current?.removeAttribute('open')
@@ -133,7 +151,13 @@ function BookReader({ book }: { book: PurchasedBookOverview }) {
             className="flex min-h-11 items-start gap-3 rounded-lg px-3 py-2.5 text-sm text-secondary hover:bg-background hover:text-primary focus-visible:ring-2 focus-visible:ring-accent aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-primary motion-safe:transition-colors"
           >
             <span className="shrink-0 tabular-nums">{chapterNumber}</span>
-            <span className="min-w-0 wrap-break-word">{title}</span>
+            <span className="min-w-0 flex-1 wrap-break-word">{title}</span>
+            {completedChapters.has(chapterNumber) && (
+              <>
+                <Check aria-hidden="true" size={17} className="mt-0.5 shrink-0 text-accent" />
+                <span className="sr-only">Marked as read</span>
+              </>
+            )}
           </Link>
         </li>
       ))}
@@ -142,21 +166,57 @@ function BookReader({ book }: { book: PurchasedBookOverview }) {
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-8">
-      <nav aria-label="Chapters" className="sticky top-20 hidden max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-2xl border border-border bg-surface p-3 lg:block">
-        <h2 className="px-3 pb-2 pt-1 text-sm font-semibold">Chapters</h2>
-        {chapterLinks}
-      </nav>
+      <div className="min-w-0 space-y-3 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
+        <section aria-label="Book progress" className="rounded-xl border border-border bg-surface p-4">
+          <h2 className="text-sm font-semibold">Reading progress</h2>
+          {progress && (
+            <>
+              <p role="status" className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 text-sm text-secondary">
+                <span>{progress.completedChapterNumbers.length} of {progress.totalChapters} chapters completed</span>
+                <span className="font-semibold tabular-nums text-primary">{progress.completionPercentage}%</span>
+              </p>
+              <div
+                role="progressbar"
+                aria-label="Chapters completed"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={progress.completionPercentage}
+                className="mt-2 h-2 w-full overflow-hidden rounded-full bg-border"
+              >
+                <div
+                  className="h-full rounded-full bg-accent motion-safe:transition-[width]"
+                  style={{ width: `${progress.completionPercentage}%` }}
+                />
+              </div>
+            </>
+          )}
+          {progressState.status === 'loading' && (
+            <p role="status" className="mt-2 text-sm text-secondary">Loading reading progress…</p>
+          )}
+          {progressState.status === 'error' && (
+            <div className="mt-2 space-y-2">
+              <p role="alert" className="text-sm text-error">Could not load reading progress.</p>
+              <button type="button" className={navigationClass} onClick={retryLoad}>Try again</button>
+            </div>
+          )}
+        </section>
 
-      <details ref={mobileMenu} className="group rounded-xl border border-border bg-surface lg:hidden">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-accent [&::-webkit-details-marker]:hidden">
-          <List aria-hidden="true" size={18} />
-          Chapters
-          <ChevronDown aria-hidden="true" size={17} className="ml-auto group-open:rotate-180 motion-safe:transition-transform" />
-        </summary>
-        <nav aria-label="Chapters" className="max-h-[45dvh] overflow-y-auto border-t border-border p-2">
+        <nav aria-label="Chapters" className="hidden rounded-2xl border border-border bg-surface p-3 lg:block">
+          <h2 className="px-3 pb-2 pt-1 text-sm font-semibold">Chapters</h2>
           {chapterLinks}
         </nav>
-      </details>
+
+        <details ref={mobileMenu} className="group rounded-xl border border-border bg-surface lg:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-accent [&::-webkit-details-marker]:hidden">
+            <List aria-hidden="true" size={18} />
+            Chapters
+            <ChevronDown aria-hidden="true" size={17} className="ml-auto group-open:rotate-180 motion-safe:transition-transform" />
+          </summary>
+          <nav aria-label="Chapters" className="max-h-[45dvh] overflow-y-auto border-t border-border p-2">
+            {chapterLinks}
+          </nav>
+        </details>
+      </div>
 
       <div className="min-w-0 space-y-5">
         <header>
@@ -172,6 +232,29 @@ function BookReader({ book }: { book: PurchasedBookOverview }) {
           chapterNumber={activeChapter.chapterNumber}
           preferredFormat={preferredFormat}
           setPreferredFormat={setPreferredFormat}
+          completionAction={progress && (
+            <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+              {isChapterComplete && (
+                <p role="status" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent-soft px-3 text-sm font-semibold text-primary">
+                  <Check aria-hidden="true" size={18} className="text-accent" /> Marked as read
+                </p>
+              )}
+              <button
+                type="button"
+                disabled={savingChapterNumber !== null}
+                onClick={() => void saveChapterCompletion(activeChapter.chapterNumber)}
+                className={isChapterComplete
+                  ? `${navigationClass} disabled:cursor-not-allowed disabled:opacity-60`
+                  : 'inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-background hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 motion-safe:transition-opacity'}
+              >
+                {!isChapterComplete && <Check aria-hidden="true" size={18} />}
+                {isSavingChapter ? 'Saving…' : failedToSaveChapter ? `Retry marking as ${completionLabel}` : `Mark as ${completionLabel}`}
+              </button>
+              {failedToSaveChapter && (
+                <p role="alert" className="text-sm text-error">Could not mark this chapter as {completionLabel}.</p>
+              )}
+            </div>
+          )}
         />
 
         {(previous || next) && (

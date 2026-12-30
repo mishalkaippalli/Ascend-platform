@@ -46,6 +46,16 @@ export class BookChapterRepository
     return query.exec();
   }
 
+  async findIdsAndNumbersByBookId(
+    bookId: Types.ObjectId,
+  ): Promise<{ _id: Types.ObjectId; chapterNumber: number }[]> {
+    return BookChapter.find({ bookId })
+      .select({ _id: 1, chapterNumber: 1 })
+      .sort({ chapterNumber: 1 })
+      .lean()
+      .exec();
+  }
+
   async findOverviewByBookId(
     bookId: Types.ObjectId,
   ): Promise<BookChapterOverviewRecord[]> {
