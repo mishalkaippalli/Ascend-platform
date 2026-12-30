@@ -36,6 +36,8 @@ export const ROUTES = {
     MY_BOOKS: '/me/books',
     MY_BOOK_BY_ID: '/me/books/:bookId',
     MY_BOOK_CHAPTER_BY_NUMBER: '/me/books/:bookId/chapters/:chapterNumber',
+    MY_BOOK_PROGRESS: '/me/books/:bookId/progress',
+    MY_BOOK_CHAPTER_COMPLETION: '/me/books/:bookId/chapters/:chapterNumber/completion',
   },
   WISHLIST: {
     BASE: '/api/wishlist',
