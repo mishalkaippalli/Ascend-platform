@@ -14,5 +14,6 @@ export interface IChapterReadingPositionService {
     bookId: Types.ObjectId,
     chapterNumber: number,
     paragraphIndex: number,
+    characterOffset?: number,
   ): Promise<void>;
 }

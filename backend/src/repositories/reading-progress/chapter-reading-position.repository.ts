@@ -8,17 +8,22 @@ export class ChapterReadingPositionRepository implements IChapterReadingPosition
     userId: Types.ObjectId,
     bookId: Types.ObjectId,
     chapterId: Types.ObjectId,
-  ): Promise<number | null> {
+  ): Promise<{ paragraphIndex: number; characterOffset: number } | null> {
     const position = await ChapterReadingPosition.findOne({
       userId,
       bookId,
       chapterId,
     })
-      .select({ _id: 0, textParagraphIndex: 1 })
+      .select({ _id: 0, textParagraphIndex: 1, textCharacterOffset: 1 })
       .lean()
       .exec();
 
-    return position?.textParagraphIndex ?? null;
+    return position?.textParagraphIndex == null
+      ? null
+      : {
+          paragraphIndex: position.textParagraphIndex,
+          characterOffset: position.textCharacterOffset ?? 0,
+        };
   }
 
   async saveTextParagraphIndex(
@@ -26,9 +31,15 @@ export class ChapterReadingPositionRepository implements IChapterReadingPosition
     bookId: Types.ObjectId,
     chapterId: Types.ObjectId,
     paragraphIndex: number,
+    characterOffset = 0,
   ): Promise<void> {
     const filter = { userId, bookId, chapterId };
-    const update = { $set: { textParagraphIndex: paragraphIndex } };
+    const update = {
+      $set: {
+        textParagraphIndex: paragraphIndex,
+        textCharacterOffset: characterOffset,
+      },
+    };
 
     try {
       await ChapterReadingPosition.updateOne(filter, update, {

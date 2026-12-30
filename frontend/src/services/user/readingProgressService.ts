@@ -43,8 +43,9 @@ export async function saveChapterTextPosition(
   chapterNumber: number,
   paragraphIndex: number,
   signal?: AbortSignal,
+  characterOffset = 0,
 ): Promise<void> {
-  await api.put(chapterTextPositionPath(bookId, chapterNumber), { paragraphIndex }, { signal })
+  await api.put(chapterTextPositionPath(bookId, chapterNumber), { paragraphIndex, characterOffset }, { signal })
 }
 
 export async function markChapterComplete(

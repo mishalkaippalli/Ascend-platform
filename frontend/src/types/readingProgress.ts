@@ -6,5 +6,6 @@ export interface ReadingProgress {
 }
 
 export interface ChapterTextPosition {
+  characterOffset: number
   paragraphIndex: number | null
 }

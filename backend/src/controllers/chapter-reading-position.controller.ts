@@ -59,6 +59,7 @@ export class ChapterReadingPositionController {
       bookId,
       chapterNumber,
       req.body.paragraphIndex,
+      req.body.characterOffset,
     );
 
     res.status(HttpStatusCode.NO_CONTENT).end();

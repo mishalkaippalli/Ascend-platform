@@ -12,9 +12,8 @@ import type { IChapterReadingPositionRepository } from '../../interfaces/reposit
 import type { IChapterReadingPositionService } from '../../interfaces/service/book/IChapterReadingPositionService';
 import { BookStatus } from '../../types/book.types';
 
-function countParagraphs(readingContent: string): number {
-  return readingContent.split(/\r?\n[\t ]*\r?\n/).filter((part) => part.trim())
-    .length;
+function splitParagraphs(readingContent: string): string[] {
+  return readingContent.split(/\r?\n[\t ]*\r?\n/).filter((part) => part.trim());
 }
 
 export class ChapterReadingPositionService implements IChapterReadingPositionService {
@@ -41,19 +40,24 @@ export class ChapterReadingPositionService implements IChapterReadingPositionSer
       bookId,
       chapterNumber,
     );
-    const paragraphIndex =
-      await this._positionRepository.findTextParagraphIndex(
-        userId,
-        bookId,
-        chapter._id,
-      );
+    const position = await this._positionRepository.findTextParagraphIndex(
+      userId,
+      bookId,
+      chapter._id,
+    );
 
+    const paragraphs = splitParagraphs(chapter.readingContent);
+    const paragraph = position
+      ? paragraphs[position.paragraphIndex]
+      : undefined;
+    if (!position || paragraph === undefined)
+      return { paragraphIndex: null, characterOffset: 0 };
     return {
-      paragraphIndex:
-        paragraphIndex !== null &&
-        paragraphIndex < countParagraphs(chapter.readingContent)
-          ? paragraphIndex
-          : null,
+      paragraphIndex: position.paragraphIndex,
+      characterOffset:
+        position.characterOffset < paragraph.length
+          ? position.characterOffset
+          : 0,
     };
   }
 
@@ -62,6 +66,7 @@ export class ChapterReadingPositionService implements IChapterReadingPositionSer
     bookId: Types.ObjectId,
     chapterNumber: number,
     paragraphIndex: number,
+    characterOffset = 0,
   ): Promise<void> {
     const chapter = await this.requireAccessibleChapter(
       userId,
@@ -71,7 +76,11 @@ export class ChapterReadingPositionService implements IChapterReadingPositionSer
     if (
       !Number.isSafeInteger(paragraphIndex) ||
       paragraphIndex < 0 ||
-      paragraphIndex >= countParagraphs(chapter.readingContent)
+      paragraphIndex >= splitParagraphs(chapter.readingContent).length ||
+      !Number.isSafeInteger(characterOffset) ||
+      characterOffset < 0 ||
+      characterOffset >=
+        (splitParagraphs(chapter.readingContent)[paragraphIndex]?.length ?? 0)
     ) {
       throw new BadRequestError('Paragraph index is outside this chapter.');
     }
@@ -81,6 +90,7 @@ export class ChapterReadingPositionService implements IChapterReadingPositionSer
       bookId,
       chapter._id,
       paragraphIndex,
+      characterOffset,
     );
   }
 
