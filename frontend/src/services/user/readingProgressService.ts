@@ -1,6 +1,7 @@
 import api from '../api/axios'
 import type { ApiResponse } from '../../types/auth'
-import type { ChapterTextPosition, ReadingProgress } from '../../types/readingProgress'
+import type { ChapterMediaType } from '../../types/chapterAsset'
+import type { ChapterMediaPosition, ChapterTextPosition, ReadingProgress } from '../../types/readingProgress'
 
 export async function getReadingProgress(bookId: string, signal?: AbortSignal) {
   const { data } = await api.get<ApiResponse<ReadingProgress>>(
@@ -46,6 +47,41 @@ export async function saveChapterTextPosition(
   characterOffset = 0,
 ): Promise<void> {
   await api.put(chapterTextPositionPath(bookId, chapterNumber), { paragraphIndex, characterOffset }, { signal })
+}
+
+function chapterMediaPositionPath(
+  bookId: string,
+  chapterNumber: number,
+  mediaType: ChapterMediaType,
+): string {
+  return `/users/me/books/${encodeURIComponent(bookId)}/chapters/${chapterNumber}/position/${mediaType}`
+}
+
+export async function getChapterMediaPosition(
+  bookId: string,
+  chapterNumber: number,
+  mediaType: ChapterMediaType,
+  signal?: AbortSignal,
+): Promise<ChapterMediaPosition> {
+  const { data } = await api.get<ApiResponse<ChapterMediaPosition>>(
+    chapterMediaPositionPath(bookId, chapterNumber, mediaType),
+    { signal },
+  )
+  return data.data
+}
+
+export async function saveChapterMediaPosition(
+  bookId: string,
+  chapterNumber: number,
+  mediaType: ChapterMediaType,
+  seconds: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  await api.put(
+    chapterMediaPositionPath(bookId, chapterNumber, mediaType),
+    { seconds },
+    { signal },
+  )
 }
 
 export async function markChapterComplete(

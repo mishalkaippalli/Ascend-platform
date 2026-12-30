@@ -1,7 +1,11 @@
 import type { Types } from 'mongoose';
 
 import { BOOK_CHAPTER_MESSAGES, BOOK_MESSAGES } from '../../constants/messages';
-import type { IChapterTextPositionDTO } from '../../dtos/chapter-reading-position.dto';
+import type { ChapterMediaType } from '../../dtos/book-chapter.dto';
+import type {
+  IChapterMediaPositionDTO,
+  IChapterTextPositionDTO,
+} from '../../dtos/chapter-reading-position.dto';
 import { BadRequestError } from '../../errors/bad-request.error';
 import { ForbiddenError } from '../../errors/forbidden.error';
 import { NotFoundError } from '../../errors/not-found.error';
@@ -29,6 +33,75 @@ export class ChapterReadingPositionService implements IChapterReadingPositionSer
       'findByBookIdAndChapterNumber'
     >,
   ) {}
+
+  async getMediaPosition(
+    userId: Types.ObjectId,
+    bookId: Types.ObjectId,
+    chapterNumber: number,
+    mediaType: ChapterMediaType,
+  ): Promise<IChapterMediaPositionDTO> {
+    const chapter = await this.requireAccessibleChapter(
+      userId,
+      bookId,
+      chapterNumber,
+    );
+    const media = chapter.media?.[mediaType];
+    if (!media) {
+      throw new NotFoundError('This chapter format is unavailable.');
+    }
+
+    const seconds = await this._positionRepository.findMediaSeconds(
+      userId,
+      bookId,
+      chapter._id,
+      mediaType,
+    );
+
+    return {
+      seconds:
+        seconds !== null &&
+        Number.isFinite(seconds) &&
+        seconds >= 0 &&
+        seconds < media.durationSeconds
+          ? seconds
+          : null,
+    };
+  }
+
+  async saveMediaPosition(
+    userId: Types.ObjectId,
+    bookId: Types.ObjectId,
+    chapterNumber: number,
+    mediaType: ChapterMediaType,
+    seconds: number,
+  ): Promise<void> {
+    const chapter = await this.requireAccessibleChapter(
+      userId,
+      bookId,
+      chapterNumber,
+    );
+    const media = chapter.media?.[mediaType];
+    if (!media) {
+      throw new NotFoundError('This chapter format is unavailable.');
+    }
+    if (
+      !Number.isFinite(seconds) ||
+      seconds < 0 ||
+      seconds > media.durationSeconds
+    ) {
+      throw new BadRequestError(
+        'Playback position is outside this chapter media.',
+      );
+    }
+
+    await this._positionRepository.saveMediaSeconds(
+      userId,
+      bookId,
+      chapter._id,
+      mediaType,
+      seconds,
+    );
+  }
 
   async getTextPosition(
     userId: Types.ObjectId,

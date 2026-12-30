@@ -42,6 +42,8 @@ export const ROUTES = {
       '/me/books/:bookId/chapters/:chapterNumber/position',
     MY_BOOK_CHAPTER_TEXT_POSITION:
       '/me/books/:bookId/chapters/:chapterNumber/position/text',
+    MY_BOOK_CHAPTER_MEDIA_POSITION:
+      '/me/books/:bookId/chapters/:chapterNumber/position/:mediaType',
   },
   WISHLIST: {
     BASE: '/api/wishlist',
