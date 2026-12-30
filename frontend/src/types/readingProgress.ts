@@ -9,3 +9,7 @@ export interface ChapterTextPosition {
   characterOffset: number
   paragraphIndex: number | null
 }
+
+export interface ChapterMediaPosition {
+  seconds: number | null
+}

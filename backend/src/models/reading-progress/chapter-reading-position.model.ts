@@ -6,6 +6,8 @@ interface IChapterReadingPosition {
   chapterId: Types.ObjectId;
   textCharacterOffset?: number;
   textParagraphIndex?: number;
+  audioSeconds?: number;
+  videoSeconds?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -28,6 +30,16 @@ const chapterReadingPositionSchema = new Schema<IChapterReadingPosition>(
       type: Number,
       min: 0,
       validate: Number.isSafeInteger,
+    },
+    audioSeconds: {
+      type: Number,
+      min: 0,
+      validate: Number.isFinite,
+    },
+    videoSeconds: {
+      type: Number,
+      min: 0,
+      validate: Number.isFinite,
     },
   },
   { timestamps: true },

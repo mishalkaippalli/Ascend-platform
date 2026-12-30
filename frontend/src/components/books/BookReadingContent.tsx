@@ -1,6 +1,7 @@
 import { Bookmark, Headphones, Maximize, Minimize, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useChapterTextPosition } from '../../hooks/useChapterTextPosition'
+import { useChapterMediaPosition } from '../../hooks/useChapterMediaPosition'
 import type { BookChapterDetails } from '../../types/bookChapter'
 import type { ChapterFormat } from './ChapterFormatSwitcher'
 
@@ -234,6 +235,12 @@ export default function BookReadingContent({
   const audioRef = useRef<HTMLAudioElement>(null)
   const media = format === 'text' ? null : chapter.media[format]
   const mediaFailed = media !== null && media.url === failedMediaUrl
+  const { mediaRef, error: positionError } = useChapterMediaPosition(
+    chapter.bookId,
+    chapter.chapterNumber,
+    format === 'video' ? 'video' : 'audio',
+    media && !mediaFailed ? media.url : '',
+  )
 
   function changePlaybackSpeed(speed: number) {
     setPlaybackSpeed(speed)
@@ -315,7 +322,10 @@ export default function BookReadingContent({
             </label>
           </div>
           <audio
-            ref={audioRef}
+            ref={(element) => {
+              audioRef.current = element
+              mediaRef.current = element
+            }}
             aria-label={`${chapter.title} audio`}
             className="block w-full"
             controls
@@ -329,6 +339,7 @@ export default function BookReadingContent({
 
       {format === 'video' && media && !mediaFailed && (
         <video
+          ref={(element) => { mediaRef.current = element }}
           aria-label={`${chapter.title} video`}
           className="block aspect-video max-h-[75vh] w-full rounded-2xl bg-black object-contain"
           controls
@@ -337,6 +348,9 @@ export default function BookReadingContent({
           src={media.url}
           onError={() => setFailedMediaUrl(media.url)}
         />
+      )}
+      {media && !mediaFailed && positionError && (
+        <p role="alert" className="mt-3 text-sm text-error">{positionError}</p>
       )}
     </section>
   )

@@ -13,7 +13,10 @@ import {
 import { validate, validateQuery } from '../middlewares/validate.middleware';
 import { uploadProfilePhoto } from '../middlewares/profile-photo.middleware';
 import { UserRole } from '../types/auth.types';
-import { saveChapterTextPositionSchema } from '../validators/chapter-reading-position.validator';
+import {
+  saveChapterMediaPositionSchema,
+  saveChapterTextPositionSchema,
+} from '../validators/chapter-reading-position.validator';
 import { myBooksQuerySchema } from '../validators/my-books.validator';
 import { updateUserProfileSchema } from '../validators/user.validator';
 
@@ -117,6 +120,25 @@ router.put(
   authorizationMiddleware.execute(UserRole.USER),
   validate(saveChapterTextPositionSchema),
   chapterReadingPositionController.saveTextPosition.bind(
+    chapterReadingPositionController,
+  ),
+);
+
+router.get(
+  ROUTES.USERS.MY_BOOK_CHAPTER_MEDIA_POSITION,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.USER),
+  chapterReadingPositionController.getMediaPosition.bind(
+    chapterReadingPositionController,
+  ),
+);
+
+router.put(
+  ROUTES.USERS.MY_BOOK_CHAPTER_MEDIA_POSITION,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.USER),
+  validate(saveChapterMediaPositionSchema),
+  chapterReadingPositionController.saveMediaPosition.bind(
     chapterReadingPositionController,
   ),
 );
