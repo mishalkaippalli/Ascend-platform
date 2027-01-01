@@ -5,12 +5,14 @@ import {
   authenticateMiddleware,
   authorizationMiddleware,
   bookController,
+  bookRatingReviewController,
 } from '../config/dependencies';
 
 import { UserRole } from '../types/auth.types';
 import { validate, validateQuery } from '../middlewares/validate.middleware';
 import { createBookSchema, updateBookSchema } from '../validators/book.validator';
 import { publicBooksQuerySchema } from '../validators/public-book.validator';
+import { bookReviewsQuerySchema } from '../validators/book-rating-review.validator';
 import {
   generateBookAssetUploadUrlSchema,
   completeBookAssetUploadSchema
@@ -22,6 +24,12 @@ router.get(
   ROUTES.BOOKS.LIST,
   validateQuery(publicBooksQuerySchema),
   bookController.getPublishedBooks.bind(bookController),
+);
+
+router.get(
+  ROUTES.BOOKS.REVIEWS,
+  validateQuery(bookReviewsQuerySchema),
+  bookRatingReviewController.getPublicReviews.bind(bookRatingReviewController),
 );
 
 router.get(

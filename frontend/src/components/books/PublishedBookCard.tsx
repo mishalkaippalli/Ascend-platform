@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import type { PublishedBook } from '../../types/publicBook'
+import BookRatingDisplay from './BookRatingDisplay'
 import { PublishedBookCover } from './PublishedBookCover'
 import { PublishedBookPrice } from './PublishedBookPrice'
 
@@ -34,6 +35,8 @@ export function PublishedBookCard({ book, wishlistAction, cartAction }: Publishe
               By {book.authorNames.join(', ')}
             </p>
           )}
+
+          <BookRatingDisplay summary={book.ratingSummary} />
 
           {book.categories.length > 0 && (
             <ul aria-label="Categories" className="flex flex-wrap gap-1.5">

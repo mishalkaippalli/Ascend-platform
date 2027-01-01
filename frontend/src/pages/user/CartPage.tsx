@@ -1,6 +1,7 @@
 import { isAxiosError } from 'axios'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import BookRatingDisplay from '../../components/books/BookRatingDisplay'
 import { PublishedBookCover } from '../../components/books/PublishedBookCover'
 import { getCart, removeCartBook } from '../../services/user/cartService'
 import { createPendingOrder } from '../../services/user/orderService'
@@ -133,6 +134,9 @@ function CartPage() {
                         {book.authorNames.length > 0 && (
                           <p className="mt-1 break-words text-sm text-secondary">By {book.authorNames.join(', ')}</p>
                         )}
+                        <div className="mt-2">
+                          <BookRatingDisplay summary={book.ratingSummary} />
+                        </div>
                       </>
                     ) : (
                       <p className="text-sm text-secondary">This book is currently unavailable.</p>

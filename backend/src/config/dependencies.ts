@@ -44,6 +44,12 @@ import type { IReadingProgressService } from '../interfaces/service/book/IReadin
 import { ReadingProgressRepository } from '../repositories/reading-progress/reading-progress.repository';
 import { ReadingProgressService } from '../services/book/reading-progress.service';
 
+import { BookRatingReviewController } from '../controllers/book-rating-review.controller';
+import type { IBookRatingReviewRepository } from '../interfaces/repository/IBookRatingReviewRepository';
+import type { IBookRatingReviewService } from '../interfaces/service/book/IBookRatingReviewService';
+import { BookRatingReviewRepository } from '../repositories/book/book-rating-review.repository';
+import { BookRatingReviewService } from '../services/book/book-rating-review.service';
+
 import { ChapterReadingPositionController } from '../controllers/chapter-reading-position.controller';
 import type { IChapterReadingPositionRepository } from '../interfaces/repository/IChapterReadingPositionRepository';
 import type { IChapterReadingPositionService } from '../interfaces/service/book/IChapterReadingPositionService';
@@ -151,6 +157,8 @@ const wishlistRepository: IWishlistRepository = new WishlistRepository();
 const cartRepository: ICartRepository = new CartRepository();
 
 const bookAccessRepository: IBookAccessRepository = new BookAccessRepository();
+const bookRatingReviewRepository: IBookRatingReviewRepository =
+  new BookRatingReviewRepository();
 const readingProgressRepository: IReadingProgressRepository =
   new ReadingProgressRepository();
 const chapterReadingPositionRepository: IChapterReadingPositionRepository =
@@ -233,6 +241,7 @@ const bookService: IBookService = new BookService(
   categoryRepository,
   storageCleanupTaskRepository,
   userRepository,
+  bookRatingReviewRepository,
 );
 
 const bookChapterService = new BookChapterService(
@@ -256,6 +265,13 @@ const readingProgressService: IReadingProgressService =
     bookAccessRepository,
     bookRepository,
     bookChapterRepository,
+  );
+
+const bookRatingReviewService: IBookRatingReviewService =
+  new BookRatingReviewService(
+    bookRatingReviewRepository,
+    bookAccessRepository,
+    bookRepository,
   );
 
 const chapterReadingPositionService: IChapterReadingPositionService =
@@ -343,6 +359,10 @@ export const purchasedBookController = new PurchasedBookController(
 
 export const readingProgressController = new ReadingProgressController(
   readingProgressService,
+);
+
+export const bookRatingReviewController = new BookRatingReviewController(
+  bookRatingReviewService,
 );
 
 export const chapterReadingPositionController =

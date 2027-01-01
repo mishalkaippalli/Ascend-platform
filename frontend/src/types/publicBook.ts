@@ -1,3 +1,5 @@
+import type { BookRatingSummary } from './bookRatingReview'
+
 export interface PublishedBook {
   id: string
   slug: string
@@ -8,6 +10,7 @@ export interface PublishedBook {
   coverImageUrl: string | null
   price: number
   salePrice: number | null
+  ratingSummary: BookRatingSummary
 }
 
 export interface PublishedBooksResult {
@@ -32,6 +35,7 @@ export interface PublishedBookDetails {
   coverImageUrl: string | null
   price: number
   salePrice: number | null
+  ratingSummary: BookRatingSummary
   previewText: string
   promotionalVideo: { url: string; durationSeconds: number } | null
   audioPreview: { url: string; durationSeconds: number } | null

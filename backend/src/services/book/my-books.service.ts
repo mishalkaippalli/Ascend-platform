@@ -46,6 +46,7 @@ export class MyBooksService implements IMyBooksService {
                 title: card.title,
                 authorNames: card.authorNames,
                 coverImageUrl: card.coverImageUrl,
+                ratingSummary: card.ratingSummary,
               }
             : null,
         };

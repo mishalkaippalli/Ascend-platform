@@ -2,6 +2,7 @@ import { BookOpen } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import PaginationControls from '../../components/PaginationControls'
+import BookRatingDisplay from '../../components/books/BookRatingDisplay'
 import { PublishedBookCover } from '../../components/books/PublishedBookCover'
 import { getMyBooks } from '../../services/user/myBooksService'
 import type { MyBooksResult } from '../../types/myBooks'
@@ -123,6 +124,11 @@ function MyBooksList({ page, onPageChange }: {
                     <p className="mt-1 break-words text-sm text-secondary">
                       By {book.authorNames.join(', ')}
                     </p>
+                  )}
+                  {book && (
+                    <div className="mt-2">
+                      <BookRatingDisplay summary={book.ratingSummary} />
+                    </div>
                   )}
                 </div>
                 {book && (

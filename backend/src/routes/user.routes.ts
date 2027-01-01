@@ -4,6 +4,7 @@ import { Router } from 'express';
 import {
   authenticateMiddleware,
   authorizationMiddleware,
+  bookRatingReviewController,
   chapterReadingPositionController,
   myBooksController,
   purchasedBookController,
@@ -13,6 +14,7 @@ import {
 import { validate, validateQuery } from '../middlewares/validate.middleware';
 import { uploadProfilePhoto } from '../middlewares/profile-photo.middleware';
 import { UserRole } from '../types/auth.types';
+import { saveBookRatingReviewSchema } from '../validators/book-rating-review.validator';
 import {
   saveChapterMediaPositionSchema,
   saveChapterTextPositionSchema,
@@ -64,6 +66,28 @@ router.get(
   authenticateMiddleware.execute.bind(authenticateMiddleware),
   authorizationMiddleware.execute(UserRole.USER),
   purchasedBookController.getOverview.bind(purchasedBookController),
+);
+
+router.get(
+  ROUTES.USERS.MY_BOOK_REVIEW,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.USER),
+  bookRatingReviewController.getMyReview.bind(bookRatingReviewController),
+);
+
+router.put(
+  ROUTES.USERS.MY_BOOK_REVIEW,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.USER),
+  validate(saveBookRatingReviewSchema),
+  bookRatingReviewController.saveMyReview.bind(bookRatingReviewController),
+);
+
+router.delete(
+  ROUTES.USERS.MY_BOOK_REVIEW,
+  authenticateMiddleware.execute.bind(authenticateMiddleware),
+  authorizationMiddleware.execute(UserRole.USER),
+  bookRatingReviewController.deleteMyReview.bind(bookRatingReviewController),
 );
 
 router.get(

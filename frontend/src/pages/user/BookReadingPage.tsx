@@ -3,6 +3,7 @@ import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, List } from '
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import BookReadingContent from '../../components/books/BookReadingContent'
+import BookReviewSection from '../../components/books/BookReviewSection'
 import ChapterFormatSwitcher, { type ChapterFormat } from '../../components/books/ChapterFormatSwitcher'
 import { PublishedBookCover } from '../../components/books/PublishedBookCover'
 import { useReadingProgress } from '../../hooks/useReadingProgress'
@@ -353,6 +354,11 @@ function BookReadingScreen({ bookId }: { bookId: string }) {
         </div>
       </header>
       <BookReader book={book} />
+      <div className="mt-8 grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-8">
+        <div className="min-w-0 lg:col-start-2">
+          <BookReviewSection key={book.bookId} bookId={book.bookId} />
+        </div>
+      </div>
     </>
   )
 }
