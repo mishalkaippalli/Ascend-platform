@@ -9,7 +9,7 @@ export interface IGetMyBooksResultDTO {
     accessGrantedAt: string;
     book: Pick<
       IPublishedBookListItemDTO,
-      'title' | 'authorNames' | 'coverImageUrl'
+      'title' | 'authorNames' | 'coverImageUrl' | 'ratingSummary'
     > | null;
   }[];
   pagination: IGetPublishedBooksResultDTO['pagination'];

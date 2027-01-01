@@ -1,3 +1,5 @@
+import type { IBookRatingSummaryDTO } from './book-rating-review.dto';
+
 export interface IGetPublishedBooksQueryDTO {
   page: number;
   limit: number;
@@ -7,6 +9,7 @@ export interface IGetPublishedBooksQueryDTO {
 
 // Fields shared by the public homepage and Explore book cards.
 export interface IPublishedBookListItemDTO {
+  ratingSummary: IBookRatingSummaryDTO;
   id: string;
   slug: string;
   title: string;
@@ -29,6 +32,7 @@ export interface IGetPublishedBooksResultDTO {
 }
 
 export interface IPublishedBookDetailsDTO {
+  ratingSummary: IBookRatingSummaryDTO;
   id: string;
   slug: string;
   title: string;

@@ -3,12 +3,14 @@ import { ArrowLeft, BookOpen, ChevronRight, Moon, Sun } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { AddToCartButton } from '../components/books/AddToCartButton'
+import BookRatingDisplay from '../components/books/BookRatingDisplay'
 import StoreShortcuts from '../components/user/StoreShortcuts'
 import { PublishedBookContents } from '../components/books/PublishedBookContents'
 import { PublishedBookCover } from '../components/books/PublishedBookCover'
 import { PublishedBookPreviews } from '../components/books/PublishedBookPreviews'
 import { PublishedBookPrice } from '../components/books/PublishedBookPrice'
 import { PublishedBookReadingSample } from '../components/books/PublishedBookReadingSample'
+import PublicBookReviews from '../components/books/PublicBookReviews'
 import { WishlistButton } from '../components/books/WishlistButton'
 import { GuestAccountDialog } from '../components/user/GuestAccountDialog'
 import useAuth from '../hooks/useAuth'
@@ -209,6 +211,9 @@ function BookDetailsContent({ slug, catalogSearch }: { slug: string; catalogSear
         />
       </div>
       <PublishedBookContents chapters={book.chapters} />
+      <div id="book-reviews" tabIndex={-1} className="mt-8 scroll-mt-28 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        <PublicBookReviews key={book.id} bookId={book.id} />
+      </div>
       <PublishedBookReadingSample
         text={book.previewText}
         dialogRef={readingDialog}
@@ -271,6 +276,14 @@ function BookOverview({
             Published by {book.publisherName}
           </p>
         )}
+
+        <a
+          href="#book-reviews"
+          className="mt-3 inline-flex rounded underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <BookRatingDisplay summary={book.ratingSummary} />
+          <span className="sr-only"> — View ratings and reviews</span>
+        </a>
 
         {book.categories.length > 0 && (
           <ul aria-label="Categories" className="mt-4 flex flex-wrap gap-2">

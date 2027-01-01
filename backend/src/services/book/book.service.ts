@@ -18,6 +18,8 @@ import type {
 } from '../../dtos/book.dto';
 import type { IPublisherRepository } from '../../interfaces/repository/IPublisherRepository';
 import type { IUserRepository } from '../../interfaces/repository/IUserRepository';
+import type { IBookRatingReviewRepository } from '../../interfaces/repository/IBookRatingReviewRepository';
+import type { IBookRatingSummaryDTO } from '../../dtos/book-rating-review.dto';
 import type { IBookChapterRepository } from '../../interfaces/repository/IBookChapterRepository';
 import type {
   IBookService,
@@ -88,6 +90,10 @@ export class BookService implements IBookService {
     private readonly _categoryRepository: ICategoryRepository,
     private readonly _storageCleanupTaskRepository: IStorageCleanupTaskRepository,
     private readonly _userRepository: IUserRepository,
+    private readonly _bookRatingReviewRepository: Pick<
+      IBookRatingReviewRepository,
+      'findRatingSummariesByBookIds'
+    >,
   ) {}
 
   async deleteBook(
@@ -1135,8 +1141,13 @@ export class BookService implements IBookService {
       ...(search && { search }),
     });
 
+    const ratingSummaries = await this.getRatingSummaries(
+      books.map((book) => new Types.ObjectId(book.id)),
+    );
     const cards = await Promise.all(
-      books.map((book) => this.toPublishedBookCard(book)),
+      books.map((book) =>
+        this.toPublishedBookCard(book, ratingSummaries.get(book.id)),
+      ),
     );
 
     return {
@@ -1163,16 +1174,42 @@ export class BookService implements IBookService {
       bookIds,
     });
 
+    const ratingSummaries = await this.getRatingSummaries(
+      books.map((book) => new Types.ObjectId(book.id)),
+    );
+
     return Promise.all(
       books.map(async (book) => ({
-        book: await this.toPublishedBookCard(book),
+        book: await this.toPublishedBookCard(book, ratingSummaries.get(book.id)),
         unitPriceInPaise: book.salePriceInPaise ?? book.priceInPaise,
       })),
     );
   }
 
+  private async getRatingSummaries(
+    bookIds: readonly Types.ObjectId[],
+  ): Promise<Map<string, IBookRatingSummaryDTO>> {
+    if (bookIds.length === 0) return new Map();
+
+    const summaries =
+      await this._bookRatingReviewRepository.findRatingSummariesByBookIds(
+        bookIds,
+      );
+
+    return new Map(
+      summaries.map(({ bookId, averageRating, totalRatings }) => [
+        bookId.toString(),
+        { averageRating, totalRatings },
+      ]),
+    );
+  }
+
   private async toPublishedBookCard(
     book: IPublishedBookListRow,
+    ratingSummary: IBookRatingSummaryDTO = {
+      averageRating: null,
+      totalRatings: 0,
+    },
   ): Promise<IPublishedBookListItemDTO> {
     const coverImageUrl = await this.signPublicBookAsset(
       book.publisherId,
@@ -1183,6 +1220,7 @@ export class BookService implements IBookService {
 
     return {
       id: book.id,
+      ratingSummary,
       slug: book.slug,
       title: book.title,
       authorNames: book.authorNames,
@@ -1213,6 +1251,7 @@ export class BookService implements IBookService {
       coverImageUrl,
       videoUrl,
       audioUrl,
+      ratingSummaries,
     ] = await Promise.all([
       this._publisherRepository.findById(book.publisherId),
       Promise.all(
@@ -1243,6 +1282,7 @@ export class BookService implements IBookService {
         'audioPreview',
         book.audioPreview?.key,
       ),
+      this.getRatingSummaries([book._id]),
     ]);
 
     // Use the organization's name for organization publishers.
@@ -1254,6 +1294,10 @@ export class BookService implements IBookService {
     return {
       id: bookId,
       slug: book.slug,
+      ratingSummary: ratingSummaries.get(bookId) ?? {
+        averageRating: null,
+        totalRatings: 0,
+      },
       title: book.title,
       description: book.description,
       publisherName: publisherName?.trim() || null,

@@ -23,6 +23,7 @@ import { Order } from './models/order/order.model';
 import { BookAccess } from './models/book-access/book-access.model';
 import { ReadingProgress } from './models/reading-progress/reading-progress.model';
 import { ChapterReadingPosition } from './models/reading-progress/chapter-reading-position.model';
+import { BookRatingReview } from './models/book/book-rating-review.model';
 
 const PORT = process.env.PORT || 4000;
 
@@ -34,6 +35,7 @@ const startServer = async (): Promise<void> => {
   await BookAccess.init();
   await ReadingProgress.init();
   await ChapterReadingPosition.init();
+  await BookRatingReview.init();
   await connectRedis();
 
   const limiters = createLoginRateLimiters();
